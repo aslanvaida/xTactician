@@ -1,0 +1,83 @@
+"""Central configuration: data location, competition, temporal splits, service URLs.
+
+All values can be overridden by environment variables prefixed ``XT_`` (see ``.env.example``).
+"""
+
+from __future__ import annotations
+
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from pydantic import BaseModel, Field, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+Split = Literal["train", "dev", "test"]
+
+
+class MatchweekRange(BaseModel):
+    first: int = Field(ge=1, le=38)
+    last: int = Field(ge=1, le=38)
+
+    @model_validator(mode="after")
+    def _ordered(self) -> MatchweekRange:
+        if self.first > self.last:
+            raise ValueError(f"first ({self.first}) > last ({self.last})")
+        return self
+
+    def __contains__(self, match_week: object) -> bool:
+        return isinstance(match_week, int) and self.first <= match_week <= self.last
+
+
+class Splits(BaseModel):
+    """Temporal split by StatsBomb ``match_week`` (the brief's "matchday").
+
+    train: fit xT, tune thresholds/baselines. dev: dev replays. test: held-out golden scenarios.
+    Note: ``match_week`` is not strictly date-ordered for rescheduled fixtures (see
+    docs/DATA_NOTES.md section 0); point-in-time filtering always uses ``match_date``.
+    """
+
+    train: MatchweekRange = MatchweekRange(first=1, last=19)
+    dev: MatchweekRange = MatchweekRange(first=20, last=24)
+    test: MatchweekRange = MatchweekRange(first=25, last=38)
+
+    @model_validator(mode="after")
+    def _partition(self) -> Splits:
+        weeks: list[int] = []
+        for r in (self.train, self.dev, self.test):
+            weeks.extend(range(r.first, r.last + 1))
+        if sorted(weeks) != list(range(1, 39)):
+            raise ValueError("splits must partition match weeks 1..38 without overlap")
+        if not (self.train.last < self.dev.first and self.dev.last < self.test.first):
+            raise ValueError("splits must be ordered train < dev < test")
+        return self
+
+    def split_of(self, match_week: int) -> Split:
+        if match_week in self.train:
+            return "train"
+        if match_week in self.dev:
+            return "dev"
+        if match_week in self.test:
+            return "test"
+        raise ValueError(f"match_week {match_week} outside 1..38")
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="XT_", env_file=".env", extra="ignore")
+
+    data_dir: Path = Path("data/raw")
+    competition_name: str = "Premier League"
+    season_name: str = "2015/2016"
+    splits: Splits = Splits()
+
+    kafka_bootstrap: str = "localhost:19092"
+    redis_url: str = "redis://localhost:6379/0"
+    postgres_dsn: str = "postgresql://xt:xt@localhost:5432/xtactician"
+
+    llm_provider: Literal["anthropic", "fake"] = "anthropic"
+    llm_model: str = "claude-haiku-5-5"
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    return Settings()

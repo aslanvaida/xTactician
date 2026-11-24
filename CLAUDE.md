@@ -1,0 +1,66 @@
+# xTactician: working notes for Claude
+
+A point-in-time streaming RAG assistant replaying StatsBomb EPL 2015/16 matches. The full
+brief is in the first session. Data facts are in `docs/DATA_NOTES.md`, decisions in
+`docs/DECISIONS.md` and status in `docs/PROGRESS.md`. Phase 1 runs milestones M0–M8,
+committing once per milestone. Stop after M8.
+
+## Non-negotiable invariants (each must be enforced by tests)
+
+1. **Event time only.** Windows, eviction, cooldowns and cache expiry run on the match
+   clock taken from event data, never on wall-clock time. 1x, 20x and max-speed replays
+   must give byte-identical features, detector firings and hot-store contents.
+2. **Point-in-time `as_of` everywhere.** Every cold-store query takes
+   `as_of = (match_date, match_second)`. Season-to-date data uses only matches with
+   `match_date < as_of.date`. In-match data uses only events at or before the current
+   match second. Never compute statistics over the full season. Lineup `cards` and
+   positions `to` fields describe the whole match, so never read them live.
+3. **No unverified claims reach users.** Every number must match retrieved context within
+   rounding tolerance. Every name must be in the match squad. A recommended sub must be
+   legal: the player is on the bench and unused, and the team has subs left (3 per team).
+4. **Idempotent writes.** Hot-store writes are keyed `(match_id, window_id, metric)`.
+5. **Namespacing.** Every key, topic partition and cache entry is scoped by `match_id`.
+6. **No causal language.** Describe historical associations with match IDs and sample sizes.
+7. **Abstention is valid.** Thin evidence means `insufficient_evidence: true`.
+8. **No secrets in git.** Use `.env` (gitignored). `.env.example` is committed.
+
+## Data rules (see DATA_NOTES)
+
+- Event order is `(period, index)`, which is file order. Do not sort by timestamp
+  (ADR-001).
+- `match_second = period_offset[period] + running_max(timestamp)`, with
+  `period_offset[2]` equal to the first-half length.
+- Coordinates are in the acting team's frame and attack towards x = 120. Low y is that
+  team's left. Map an opponent event into team T's frame with `(120 − x, 80 − y)`.
+- The bench comes from lineups (`positions == []` means unused sub), so
+  `bench_is_approximate` is false.
+- Cards are in `foul_committed.card` and `bad_behaviour.card`. A `Second Yellow` counts
+  as a red.
+- Splits use `match_week` (train 1–19, dev 20–24, test 25–38). As-of filters use
+  `match_date`.
+- Only event-derived proxies. No tracking metrics (sprints, distance, measured line height).
+
+## Code rules
+
+- `features/` is pure: no I/O and no framework imports. The Kafka consumer is a thin adapter.
+- Routing is rules or a small classifier, never an LLM call.
+- Never call a real LLM in tests or CI. Use `FakeLLMClient`.
+- Don't invent data fields: check the JSON first.
+
+## Commands
+
+Prerequisites: `uv`, a Docker engine (Colima here) and the Compose v2 plugin
+(`brew install docker-compose`).
+
+```bash
+make install            # uv sync
+make data               # download StatsBomb data into data/raw (~1.2 GB, gitignored)
+make up / make down     # Redpanda :19092, Redis :6379, Postgres :5432
+make test               # unit + data-fact tests (data tests skip without data/raw)
+make test-integration   # service smoke tests; needs `make up`
+make lint / make format / make typecheck / make check
+make explore            # re-run data exploration (evidence for DATA_NOTES)
+make list-matches ARGS="--split dev"
+```
+
+Commits: one per milestone. No Co-Authored-By or model attribution trailers.

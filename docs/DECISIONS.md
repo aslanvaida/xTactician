@@ -243,3 +243,61 @@ rather than stubbed.
 - **Seams.** `detectors.base.Detector` (`observe(outputs) -> alerts`), a `Cooldowns`
   helper on the match clock, and a `StreamProcessor` detector factory. Detectors are
   rebuilt on every epoch reset, so cooldowns replay identically after a seek.
+
+## ADR-015: Generation: rule-planned facts, one structured call, verify, repair once, fall back (M7)
+
+- **Retrieval.** Typed tools (`retrieval/tools.py`) return **facts**: one short sentence
+  with its numbers written out, plus the stored row id it came from. The tools are
+  `get_game_state`, `get_team_metrics`, `get_fatigue_watch`, `get_bench`,
+  `get_window_summaries`, `get_alert_evidence`, `get_historical` (cold, as-of) and
+  `search_scouting` (cold narratives, vector).
+  - **Hot reads are point in time too.** `HotReader` takes `as_of_second`: windows ending
+    at or before it, and state from the state log at or before it. So an alert explained
+    after the stream has moved on never sees later events.
+  - Phase 1 picks tools by fixed rules (`plan_for_alert`, `plan_for_question`). Phase 2's
+    router replaces these, and the same tools can be exposed to the model.
+- **Prompt.** `generation/prompts/tactical_v1.md` is versioned, and its id is
+  `version@sha`. Facts appear as `[F1] ...`. The model cites keys, and the orchestrator
+  maps them back to row ids, so the model never writes provenance.
+  - The context is trimmed by fact priority to **2,500 or fewer estimated tokens**,
+    estimated conservatively at 3.5 characters per token. That covers the system prompt,
+    the facts and the request.
+- **Model call.** `claude-haiku-5-5` (configurable), one Messages call with
+  `output_config.format` set to the `LLMDraft` JSON schema (strict: closed objects, all
+  fields required, `$ref` inlined) and `effort: "low"` for latency. The text is validated
+  with Pydantic.
+  - SDK retries are **off**, and the orchestrator owns the time budget. 429, 5xx,
+    timeout, connection errors, `refusal`, `max_tokens` and schema failures all raise
+    `LLMUnavailable`.
+  - The installed SDK is `anthropic` 2.14, with an `httpx2` transport. Tests drive the
+    real client through `httpx2.MockTransport`, so the error mapping runs on the SDK's
+    own exceptions with no network.
+- **Verifier** (invariants 3 and 6):
+  - A number written with d decimals must be within 0.5·10⁻ᵈ of a number in the context
+    text.
+  - Capitalised non-initial tokens, and sentence-initial tokens that are known player
+    names, must appear in the context. Known player names, from as-of lineups, must be in
+    this match's squad.
+  - Cited keys must exist.
+  - Causal phrases ("caused", "led to", "resulted in", "because of", ...) are rejected.
+  - Substitution legality: subs remain, the player going off is on the pitch, and the
+    player coming on is an unused named substitute (not subbed on or off, not sent off).
+  - A recommendation together with `insufficient_evidence` is rejected.
+- **Time budget.** The total is 3.0 s. The first call gets min(2.0 s, remaining − 0.3 s),
+  and **one** repair call that lists the failing claims runs only if at least 0.8 s
+  remains. Otherwise the template fallback quotes the top facts verbatim (so it verifies
+  by construction) with `degraded: true`. Contexts with nothing measured yet return
+  `insufficient_evidence: true` without calling the model. Every attempt (model, tokens,
+  latency, error, problems) is recorded in a `GenerationRecord` and logged.
+- **Alerts.** After writing alerts, the hot store publishes them on
+  `xtgen:{match}:alerts`. `AlertWorker` explains each one as of its firing second,
+  stores the answer under `xtgen:{match}:alert_answers` and publishes it to
+  `xtgen:{match}:events` for SSE in M8. LLM output lives outside `xt:{match}:*`, so
+  hot-state snapshots stay deterministic. `catch_up()` covers alerts written while no
+  worker was listening.
+- **Known limitations.**
+  - Small integers can match the context by coincidence. A "3" is accepted if any 3
+    appears.
+  - A made-up, unknown name at the very start of a sentence is not flagged. Known real
+    players are.
+  - Both are recorded for the Phase 2 golden scenarios and the parametric-leakage test.

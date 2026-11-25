@@ -117,6 +117,7 @@ class HotStore:
         k = HotKeys(match_id)
         pipe = self.r.pipeline(transaction=False)
         n = 0
+        alerts: list[Alert] = []
         newest = self._newest_end.get(match_id, float("-inf"))
         for o in outputs:
             if o.match_id != match_id:
@@ -128,6 +129,7 @@ class HotStore:
                 newest = max(newest, o.window_end)
                 n += 1
             elif isinstance(o, Alert):
+                alerts.append(o)
                 pipe.hset(k.alerts, o.id, o.model_dump_json())
                 pipe.zadd(k.alert_idx, {o.id: o.match_second})
             elif isinstance(o, WindowSummary):
@@ -142,6 +144,8 @@ class HotStore:
         if clock is not None:
             pipe.set(k.clock, json.dumps({"match_second": clock[0], "index": clock[1]}))
         pipe.execute()
+        for o in alerts:  # after the write, so subscribers can read the alert's context
+            self.r.publish(alert_channel(match_id), o.model_dump_json())
         if newest > self._newest_end.get(match_id, float("-inf")):
             self._newest_end[match_id] = newest
             self._evict(k, newest - self.retention)
@@ -205,3 +209,66 @@ class RunRegistry:
         if raw is None:
             return None
         return {k: int(v) for k, v in json.loads(raw).items()}  # pyright: ignore[reportArgumentType]
+
+
+class HotReader:
+    """Point-in-time reads of a match's hot state.
+
+    Every read takes ``as_of_second`` (the match clock it may see): windows must end at or
+    before it, and state comes from the state log at or before it. Explaining an alert
+    after the stream has moved on therefore never sees later events.
+    """
+
+    def __init__(self, client: redis.Redis) -> None:
+        self.r = client
+
+    def clock(self, match_id: int) -> tuple[float, int] | None:
+        raw = self.r.get(HotKeys(match_id).clock)
+        if raw is None:
+            return None
+        d = json.loads(raw)  # pyright: ignore[reportArgumentType]
+        return float(d["match_second"]), int(d["index"])
+
+    def state(self, match_id: int, *, as_of_second: float) -> GameStateSnapshot | None:
+        log = self.r.hgetall(HotKeys(match_id).state_log)
+        snaps = [GameStateSnapshot.model_validate_json(v) for v in log.values()]  # pyright: ignore[reportAttributeAccessIssue]
+        snaps = [s for s in snaps if s.match_second <= as_of_second]
+        return max(snaps, key=lambda s: s.state_version) if snaps else None
+
+    def latest_window_id(self, match_id: int, size_min: int, *, as_of_second: float) -> str | None:
+        ids = self.r.zrangebyscore(HotKeys(match_id).windows, "-inf", as_of_second)
+        prefix = f"w{size_min:02d}-"
+        mine = [i.decode() for i in ids if i.decode().startswith(prefix)]  # pyright: ignore[reportAttributeAccessIssue]
+        return mine[-1] if mine else None
+
+    def window_ids(self, match_id: int, size_min: int, *, as_of_second: float) -> list[str]:
+        ids = self.r.zrangebyscore(HotKeys(match_id).windows, "-inf", as_of_second)
+        prefix = f"w{size_min:02d}-"
+        return [i.decode() for i in ids if i.decode().startswith(prefix)]  # pyright: ignore[reportAttributeAccessIssue]
+
+    def window(self, match_id: int, window_id: str) -> dict[str, dict[str, Any]]:
+        h = self.r.hgetall(HotKeys(match_id).window(window_id))
+        return {k.decode(): json.loads(v) for k, v in h.items()}  # pyright: ignore[reportAttributeAccessIssue]
+
+    def summaries(
+        self, match_id: int, *, as_of_second: float, last_n: int = 3
+    ) -> list[WindowSummary]:
+        k = HotKeys(match_id)
+        ids = self.r.zrangebyscore(k.summary_idx, "-inf", as_of_second)[-last_n:]
+        if not ids:
+            return []
+        vals = self.r.hmget(k.summaries, ids)  # pyright: ignore[reportArgumentType]
+        return [WindowSummary.model_validate_json(v) for v in vals if v is not None]  # pyright: ignore[reportArgumentType]
+
+    def alerts(self, match_id: int, *, as_of_second: float) -> list[Alert]:
+        k = HotKeys(match_id)
+        ids = self.r.zrangebyscore(k.alert_idx, "-inf", as_of_second)
+        if not ids:
+            return []
+        vals = self.r.hmget(k.alerts, ids)  # pyright: ignore[reportArgumentType]
+        return [Alert.model_validate_json(v) for v in vals if v is not None]  # pyright: ignore[reportArgumentType]
+
+
+def alert_channel(match_id: int) -> str:
+    """Pub/sub channel the consumer publishes new alerts on (generation runs elsewhere)."""
+    return f"xtgen:{match_id}:alerts"

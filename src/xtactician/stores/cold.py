@@ -473,6 +473,16 @@ class ColdStore:
             for m in self._rows(stmt)
         ]
 
+    def player_names(self, *, as_of: AsOf) -> frozenset[str]:
+        """Every player name seen in earlier lineups (lets the verifier spot real names
+        that are not in the current squad)."""
+        rows = self._rows(
+            select(lineups.c.player_name)
+            .where(lineups.c.match_date < self._cutoff(as_of))
+            .distinct()
+        )
+        return frozenset(r["player_name"] for r in rows)
+
     def count_matches_before(self, *, as_of: AsOf) -> int:
         t = team_match_stats
         rows = self._rows(

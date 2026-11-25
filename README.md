@@ -11,7 +11,7 @@ associations seen in past matches. They are not causal claims or coaching advice
 
 ## Status
 
-Phase 1, Milestone 6 (flank-overload detector) is done. See [docs/PROGRESS.md](docs/PROGRESS.md).
+Phase 1, Milestone 7 (tools, generation, verifier, legality) is done. See [docs/PROGRESS.md](docs/PROGRESS.md).
 
 ## Quick start
 

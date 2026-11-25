@@ -290,3 +290,58 @@ linger.
 
 **Open issues**
 - Alert precision is not measured yet (Phase 2 weak labels).
+
+## M7: Tools, generation, verifier, legality (done)
+
+**Done**
+- `retrieval/facts.py`: `Fact`, `Context` (short keys, rendering, priority trimming,
+  token estimate).
+- `retrieval/tools.py`: 8 typed tools plus the rule plans for alerts and questions.
+  `stores/hot.py` gains `HotReader`, whose point-in-time reads take `as_of_second`, and
+  alert publishing. `ColdStore.player_names(as_of=...)` was added.
+- `generation/`:
+  - `schema.py`: `Citation`, `TacticalAnswer`, `LLMDraft`, `SubstitutionSuggestion` and
+    the strict schema builder
+  - `prompts/tactical_v1.md` and its loader
+  - `llm.py`: `LLMClient`, `AnthropicClient`, `FakeLLMClient`
+  - `verifier.py`, `legality.py`
+  - `orchestrator.py`: budget, repair, fallback and records
+  - `alert_worker.py`
+- `services.py` (per-match wiring) and `api/app.py` with `POST /api/matches/{id}/ask`
+  and `/api/health`.
+- Tests: 169 unit and 16 integration, all pass. No real LLM call anywhere.
+  - Verifier: a faithful answer passes. Rounded values pass and fabricated numbers fail
+    (0.912, 0.22, 7.5, 38, −0.214). Rejected: a made-up name (Lionel Messi), a real name
+    outside the squad at a sentence start (Rooney), causal phrases, unknown citation keys
+    and numbers inside the recommendation fields. The schema is strict.
+  - Legality: legal by full name and by surname. Rejected: an already-used substitute, an
+    already-substituted player, a sent-off player, a player going off who isn't on the
+    pitch, a player coming on who is on the pitch, an unknown player, a **4th sub** and an
+    unknown team.
+  - Orchestrator: verified, repaired (the repair prompt lists the failing claims),
+    fallback after two failures, fallback on rate_limited, server_error, refusal and
+    bad_output. **A 10 s LLM is cut at 2 s and the fallback is served in under 3 s.** An
+    illegal substitution goes to repair and then fallback. Insufficient context skips the
+    LLM. The token budget is enforced and high-priority facts survive.
+  - The real `AnthropicClient` through a mock transport: the request carries
+    `claude-haiku-5-5`, `effort: low` and a strict `json_schema`. 429, 504 and 500 map to
+    errors, as do a read timeout, a refusal, bad JSON and max_tokens. **An injected 429
+    end to end serves the fallback in under 3 s.**
+  - Integration (full replay of 3754251, FakeLLM):
+    - every alert gets an explanation, **as of its firing second**: `as_of_minute` equals
+      the alert minute, `state_version` is the one at that second, hot citations are not
+      later than the alert, cold citations are dated before the match, and the context is
+      2,500 tokens or fewer
+    - `/ask` returns a verified answer whose hot citations resolve to fields in Redis
+    - a substitution question pulls the bench
+    - an injected 429 via the API falls back in under 3 s
+    - bad `team_id` gives 422 and an unknown match gives 404
+
+**Deviations**
+- Tools are chosen by fixed rules, and the model doesn't call them itself (ADR-015). This
+  keeps Phase 1 to one LLM call and leaves the router to Phase 2.
+
+**Open issues**
+- No real Claude call has been exercised yet. M8 runs one in the demo if credentials are
+  available.
+- Verifier limitations are listed in ADR-015.

@@ -102,6 +102,10 @@ class Settings(BaseSettings):
 
     llm_provider: Literal["anthropic", "fake"] = "anthropic"
     llm_model: str = "claude-haiku-5-5"
+    llm_effort: Literal["low", "medium", "high"] = "low"
+    llm_timeout_s: float = 2.0
+    answer_budget_s: float = 3.0
+    embedder: Literal["bge", "hash"] = "bge"
 
 
 @lru_cache(maxsize=1)

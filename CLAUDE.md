@@ -79,6 +79,19 @@ committing once per milestone. Stop after M8.
 - Change thresholds in `DetectorSettings`, re-run `scripts/tune_flank.py --split train`,
   and record the result in ADR-014.
 
+## Generation rules
+
+- The model sees only facts (`retrieval/facts.py`) and cites their keys. The orchestrator
+  maps keys to row ids and fills `as_of_minute`, `state_version` and `degraded`.
+- Every answer goes through `verifier.verify_draft` and, for substitutions,
+  `legality.check_substitution`, with one repair and then the template fallback. Never
+  bypass this.
+- Hot reads for an answer take `as_of_second`. Alerts are explained as of the second
+  they fired.
+- The default LLM is `claude-haiku-5-5` with effort `low`, no SDK retries, a 2 s timeout
+  and a 3 s total budget. Change the prompt only by adding a new versioned file under
+  `generation/prompts/`.
+
 ## Commands
 
 Prerequisites: `uv`, a Docker engine (Colima here) and the Compose v2 plugin

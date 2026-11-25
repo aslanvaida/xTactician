@@ -55,3 +55,36 @@
 
 **Open issues**
 - None new.
+
+## M2: xT model (done)
+
+**Done**
+- `xt/model.py`:
+  - `zone_of` with clamping, since the data has x up to 120.9 and y up to 80
+  - `extract_samples`, the open-play moves and shots
+  - `XTCounts`, which accumulates per match
+  - `fit_grid`, by value iteration
+  - `XTGrid.value` / `delta` / `column_means`
+- `xt/artifact.py` holds the versioned Pydantic artifact with a content hash.
+  `scripts/fit_xt.py` / `make fit-xt` fits it.
+- `artifacts/xt/xt-v1.json` is fitted on 190 matches (weeks 1–19): 303,877 moves, 4,649
+  open-play shots and 428 goals, converging in 92 iterations. The peak is 0.183 in the
+  central zone in front of goal, and the minimum is 0.002 near the team's own corners.
+- Tests (75 in total, all pass):
+  - synthetic fits (a shooting-only zone, propagation through moves, mixed zones)
+  - the sample filter
+  - the split guard: all 190 IDs are from weeks 1–19, and the set exactly equals the
+    data's train split
+  - shape checks: column means strictly increase, every row is non-decreasing up to
+    column 10, the peak is in the last column's centre, and the grid is roughly
+    symmetric left to right
+  - a tampered artifact is rejected
+  - a refit reproduces the grid exactly
+
+**Deviations**
+- None.
+
+**Open issues**
+- The far corners of the last column (y bins 0 and 7) are slightly lower than column 10.
+  This is the expected shape, since there are few shots from the byline. The
+  monotonicity test allows for it.

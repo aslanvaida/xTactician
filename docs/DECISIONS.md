@@ -61,3 +61,21 @@ producer (M4) computes `match_second` with this fold and sends it in each messag
 consumers never rebuild the clock and redelivered messages carry the same value. The
 fold is causal, and a test checks that every prefix gives the same values as the full
 match.
+
+## ADR-008: The xT model: open-play samples, committed artifact, out-of-sample replays only (M2)
+
+- **Samples.** Moves are open-play passes (`pass.type` absent, `Recovery` or
+  `Interception`) and all carries. Set-piece passes are excluded. A pass is successful
+  when it has no outcome. `Unknown` counts as failed and `Injury Clearance` is dropped.
+  Shots are `Open Play` only, so penalties and direct free kicks don't inflate the zones
+  in front of goal.
+- **Fit.** Value iteration on a 12 × 8 grid from xT = 0, with tolerance 1e-9. It converges
+  in 92 iterations. The code is pure Python and needs no numpy, since there are only 96
+  zones.
+- **Artifact.** `artifacts/xt/xt-v1.json` is committed (it is small). It stores the grid,
+  the training match IDs and match weeks, the sample counts and a SHA-256 content hash
+  that is checked on load. It has no timestamp, so a refit gives the same bytes, and a
+  data test refits and compares.
+- **Leakage.** Replays of train-split matches would use an in-sample grid. Dev and test
+  replays (week 20+) and demos never include training matches. Later milestones check the
+  replayed match against `training_match_ids`.

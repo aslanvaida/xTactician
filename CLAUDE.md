@@ -42,6 +42,8 @@ committing once per milestone. Stop after M8.
   as a red.
 - Splits use `match_week` (train 1–19, dev 20–24, test 25–38). As-of filters use
   `match_date`.
+- xT comes from `artifacts/xt/xt-v1.json` (fit on weeks 1–19, hash-checked). Never
+  replay a training match against it as if it were out of sample.
 - Only event-derived proxies. No tracking metrics (sprints, distance, measured line height).
 
 ## Code rules
@@ -63,6 +65,7 @@ make up / make down     # Redpanda :19092, Redis :6379, Postgres :5432
 make test               # unit + data-fact tests (data tests skip without data/raw)
 make test-integration   # service smoke tests; needs `make up`
 make lint / make format / make typecheck / make check
+make fit-xt             # refit artifacts/xt/xt-v1.json (deterministic)
 make explore            # re-run data exploration (evidence for DATA_NOTES)
 make list-matches ARGS="--split dev"
 ```

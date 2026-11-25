@@ -1,7 +1,7 @@
-.PHONY: help install up down ps data explore list-matches lint format typecheck test test-integration check
+.PHONY: help install up down ps data explore list-matches fit-xt lint format typecheck test test-integration check
 
 help:
-	@echo "install | up | down | data | explore | list-matches | lint | format | typecheck | test | test-integration | check"
+	@echo "install | up | down | data | explore | fit-xt | list-matches | lint | format | typecheck | test | test-integration | check"
 
 install:
 	uv sync
@@ -20,6 +20,9 @@ data:
 
 explore:
 	uv run python scripts/explore_data.py
+
+fit-xt:
+	uv run python scripts/fit_xt.py
 
 list-matches:
 	uv run python scripts/list_matches.py $(ARGS)

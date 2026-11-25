@@ -1,8 +1,8 @@
 """Kafka consumer adapter: per-match topic -> StreamProcessor -> HotStore.
 
-* Reads its match topic from the beginning with a fresh consumer group and commits
-  nothing. The topic holds one replay run (the producer recreates it), so restarting the
-  consumer rebuilds state from kick-off. Writes are idempotent, so this is safe.
+* Reads its match topic from the run's start offset (recorded by the producer before
+  publishing, ADR-011) and commits nothing. Restarting the consumer at the same offset
+  rebuilds state from kick-off. Writes are idempotent, so this is safe.
 * Unparseable or misrouted messages go to ``{dlq_prefix}.{match_id}`` with an ``error``
   header.
 * Freshness = ``redis_write_ts - producer_ts`` (wall clock, ns) for every folded event,
@@ -17,7 +17,7 @@ import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from confluent_kafka import Consumer, Message, Producer
+from confluent_kafka import Consumer, Message, Producer, TopicPartition
 
 from xtactician.features.outputs import Output
 from xtactician.replay.messages import DecodeError, EventMessage, Headers, decode
@@ -41,6 +41,7 @@ class RunStats:
     dropped: int = 0
     resets: int = 0
     freshness_ms: list[float] = field(default_factory=list[float])
+    broker_errors: list[str] = field(default_factory=list[str])
     wall_seconds: float = 0.0
     ended: bool = False
 
@@ -72,6 +73,7 @@ class MatchConsumer:
         dlq_topic: str,
         processor: StreamProcessor,
         store: HotStore,
+        start_offset: int,
         batch: int = 500,
         freshness_log: Path | None = None,
     ) -> None:
@@ -82,6 +84,7 @@ class MatchConsumer:
         self.batch = batch
         self.match_id = processor.ctx.match_id
         self.freshness_log = freshness_log
+        self.start_offset = start_offset
         self._consumer = Consumer(
             {
                 "bootstrap.servers": bootstrap,
@@ -107,7 +110,8 @@ class MatchConsumer:
         if self.freshness_log is not None:
             self.freshness_log.parent.mkdir(parents=True, exist_ok=True)
             log = self.freshness_log.open("w")
-        self._consumer.subscribe([self.topic])
+        # assign (no group rebalance) at the run's first offset: earlier runs are never read
+        self._consumer.assign([TopicPartition(self.topic, 0, self.start_offset)])
         t0 = time.monotonic()
         last_msg = t0
         pending: list[Output] = []
@@ -146,7 +150,10 @@ class MatchConsumer:
                     continue
                 last_msg = time.monotonic()
                 for m in msgs:
-                    if m.error() is not None:
+                    err = m.error()
+                    if err is not None:
+                        if len(stats.broker_errors) < 20:
+                            stats.broker_errors.append(str(err))
                         continue
                     try:
                         dec = decode(m.value(), header_list(m.headers()))

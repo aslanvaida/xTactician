@@ -1,13 +1,15 @@
-.PHONY: help install up down ps data explore list-matches fit-xt replay consume lint format typecheck test test-integration check
+.PHONY: help install up down ps data explore list-matches fit-xt replay consume cold-store lint format typecheck test test-integration check
 
 help:
-	@echo "install | up | down | data | explore | fit-xt | replay | consume | list-matches | lint | format | typecheck | test | test-integration | check"
+	@echo "install | up | down | data | explore | fit-xt | cold-store | replay | consume | list-matches | lint | format | typecheck | test | test-integration | check"
 
 install:
 	uv sync
 
 up:
 	docker compose up -d --wait
+	@# fail loudly instead of silently auto-creating a deleted topic (ADR-011)
+	docker compose exec -T redpanda rpk cluster config set auto_create_topics_enabled false
 
 down:
 	docker compose down
@@ -23,6 +25,9 @@ explore:
 
 fit-xt:
 	uv run python scripts/fit_xt.py
+
+cold-store:
+	uv run python scripts/build_cold_store.py
 
 MATCH_ID ?= 3754251
 SPEED ?= 20

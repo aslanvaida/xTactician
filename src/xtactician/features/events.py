@@ -65,6 +65,8 @@ class NormEvent:
     replacement_id: int | None = None
     replacement_name: str | None = None
     lineup: tuple[LineupEntry, ...] = ()  # Starting XI only
+    formation: int | None = None  # Starting XI / Tactical Shift
+    sub_outcome: str | None = None  # Substitution: "Tactical" | "Injury"
 
     # --- predicates (all in the acting team's frame) ---
     @property
@@ -119,7 +121,9 @@ def normalize(raw: Mapping[str, Any], match_second: float) -> NormEvent:
     p = _sub(raw, "pass")
     c = _sub(raw, "carry")
     shot = _sub(raw, "shot")
-    replacement = _sub(_sub(raw, "substitution"), "replacement")
+    substitution = _sub(raw, "substitution")
+    replacement = _sub(substitution, "replacement")
+    tactics = _sub(raw, "tactics")
     card = _name(_sub(raw, "foul_committed").get("card")) or _name(
         _sub(raw, "bad_behaviour").get("card")
     )
@@ -152,4 +156,6 @@ def normalize(raw: Mapping[str, Any], match_second: float) -> NormEvent:
         replacement_id=int(replacement["id"]) if replacement else None,
         replacement_name=str(replacement["name"]) if replacement else None,
         lineup=lineup,
+        formation=int(tactics["formation"]) if tactics.get("formation") is not None else None,
+        sub_outcome=_name(substitution.get("outcome")),
     )

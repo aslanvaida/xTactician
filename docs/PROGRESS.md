@@ -192,7 +192,7 @@ remaining latency comes from the consumer's 100 ms poll timeout and the producer
 linger.
 
 **Deviations**
-- Each replay run recreates its topics instead of appending to them (ADR-011).
+- Each replay run starts at a recorded offset on its per-match topic (ADR-011, revised in M5).
 - Metric rows are stored as one hash per window, with one field per metric. The
   idempotency key is unchanged (ADR-012).
 
@@ -200,3 +200,61 @@ linger.
 - Detectors plug into `MatchConsumer` after the engine fold (M6).
 - The integration tests use the shared Redis DB 0 and the real match topic, so don't run
   them while a demo of the same match is live.
+
+## M5: Cold store (done)
+
+**Done**
+- `features/match_aggregates.py` (pure): per-team match totals (xT by channel,
+  pressures, PPDA counts, height, progressive actions, shots, passes, cards, subs,
+  formation), 10-minute segments, per-player rows (minutes from entry and exit, actions,
+  xT, passes, goals, cards), lineups, substitutions with the score before each, and cards.
+- `features/narratives.py` (pure): template team-match narratives with source row ids.
+- `stores/schema.py` (SQLAlchemy Core) and Alembic `migrations/` revision 0001 for
+  `matches`, `team_match_stats`, `team_segment_stats`, `player_match_stats`, `lineups`,
+  `substitutions`, `cards` and `narrative_summaries`. The last has a `vector(384)` column
+  with an HNSW index, `source_row_ids text[]` and `embed_model`.
+- `stores/cold.py`: `AsOf` and `ColdStore` with 10 as-of query methods:
+  - `team_recent_matches`
+  - `head_to_head`
+  - `team_season_to_date`
+  - `channel_baseline`
+  - `team_substitutions`
+  - `team_appearances`
+  - `player_season_to_date`
+  - `player_cards`
+  - `search_narratives`
+  - `count_matches_before`
+- `stores/cold_writer.py` (idempotent per-match replace) and `stores/cold_build.py`.
+- `scripts/build_cold_store.py` / `make cold-store`.
+- `embeddings.py`: `BgeEmbedder` and `HashEmbedder`.
+- The full season is loaded with bge in 52 s: 380 matches, 760 team rows, 7,628
+  segments, 10,469 player rows, 13,678 lineup rows, 2,109 subs, 1,262 cards and 760
+  narratives. The sub and card counts match DATA_NOTES.
+- Spot check as of 2016-01-02, the date of Liverpool's game at West Ham: Liverpool show
+  19 prior matches, the latest on 2015-12-30, with a record of 8W 6D 5L, which matches
+  the real table. The same-day match is excluded. Their per-10-minute xT conceded on the
+  left has mean 0.0194 and SD 0.0296 over 173 segments.
+- Tests: 113 unit and 12 integration, all pass, 3 consecutive full integration runs.
+  - Unit: the signature guard (every public query has a required, keyword-only,
+    AsOf-typed `as_of`, and no other public function exists), synthetic aggregates and an
+    exact narrative string, and real-match consistency for Chelsea-Arsenal. That covers
+    mirrored channels, segments summing to the match, player xT summing to the team, and
+    11 players' seconds equalling 11 × the match length.
+  - Integration: migration has no drift from the metadata, the build is idempotent, a
+    random as-of walk sees no future rows, a season-start as-of returns empty results,
+    and the aggregates match a brute-force recount.
+
+**Bug found and fixed in M4's stream layer**
+- The full integration suite failed intermittently: the stream stalled, or a run
+  contained messages from the previous run. The root cause was the delete-and-recreate
+  topic race on Redpanda (ADR-011). The fix is append-only topics with recorded start
+  offsets, auto-create off, and producer and consumer errors surfaced instead of
+  swallowed. The test helper now re-raises producer-thread errors.
+
+**Deviations**
+- Added `team_segment_stats`, which M6 needs (ADR-013).
+- Narratives are per match, not season summaries, so stored text can't leak (ADR-013).
+
+**Open issues**
+- bge retrieval doesn't separate "generated" from "conceded" well on templated text.
+  The Phase 2 reranker addresses this.

@@ -9,6 +9,7 @@ import redis
 from confluent_kafka import Consumer, Producer
 
 from xtactician.config import get_settings
+from xtactician.replay.kafka import delete_topics, ensure_topics
 
 pytestmark = pytest.mark.integration
 
@@ -16,6 +17,7 @@ pytestmark = pytest.mark.integration
 def test_redpanda_roundtrip() -> None:
     s = get_settings()
     topic = f"xt-smoke-{uuid.uuid4().hex[:8]}"
+    ensure_topics(s.kafka_bootstrap, [topic])  # auto-create is off (ADR-011)
     p = Producer({"bootstrap.servers": s.kafka_bootstrap})
     p.produce(topic, key=b"1", value=b"hello", headers={"producer_ts": b"0"})
     assert p.flush(10) == 0
@@ -30,6 +32,7 @@ def test_redpanda_roundtrip() -> None:
         if m is not None and m.error() is None:
             msg = m
     c.close()
+    delete_topics(s.kafka_bootstrap, [topic])
     assert msg is not None and msg.value() == b"hello"
 
 

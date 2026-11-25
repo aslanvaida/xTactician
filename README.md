@@ -11,7 +11,7 @@ associations seen in past matches. They are not causal claims or coaching advice
 
 ## Status
 
-Phase 1, Milestone 4 (replay and stream pipeline) is done. See [docs/PROGRESS.md](docs/PROGRESS.md).
+Phase 1, Milestone 5 (cold store) is done. See [docs/PROGRESS.md](docs/PROGRESS.md).
 
 ## Quick start
 
@@ -19,6 +19,7 @@ Phase 1, Milestone 4 (replay and stream pipeline) is done. See [docs/PROGRESS.md
 make install          # uv sync (Python 3.12)
 make data             # download EPL 2015/16 from StatsBomb open data (~1.2 GB)
 make up               # Redpanda, Redis 8, Postgres 16 + pgvector
+make cold-store       # load season aggregates + narrative embeddings into Postgres
 make test             # unit tests
 make test-integration # service smoke tests (needs `make up`)
 make list-matches ARGS="--split dev"

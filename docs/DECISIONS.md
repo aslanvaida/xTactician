@@ -128,21 +128,31 @@ The brief allows deferring this. Window betweenness needs a graph library or an 
 loop per window. It isn't needed by any Phase 1 detector or tool, so it is left out
 rather than stubbed.
 
-## ADR-011: One replay run per topic; consumers rebuild from offset 0 (M4)
+## ADR-011: Per-match topics are append-only; each run starts at a recorded offset (M4, revised M5)
 
-- **Context.** Every run starts its epochs at 0. If several runs shared a topic, a
-  consumer reading from the beginning would apply an old run's `end` and `reset` messages.
-- **Decision.** The replay CLI deletes and recreates `xt.events.{match_id}` and
-  `xt.dlq.{match_id}` before each run. Both topics have one partition, keyed by match_id,
-  which keeps per-match order. The consumer uses a fresh group id, reads from `earliest`
-  and never commits. So a consumer restart rebuilds the engine and the hot store from
-  kick-off. The idempotent writes (invariant 4) make that safe.
+- **Context.** Every run starts its epochs at 0, so a consumer must not read an earlier
+  run's messages. The first M4 design deleted and recreated the topic before each run.
+  That turned out to be **unreliable on Redpanda**. Deletion is asynchronous: the topic
+  can still be listed, and create can answer "already exists" while the delete is
+  pending. In about 1 in 3 runs of the suite the new run then lost its topic mid-stream,
+  or the consumer read the previous run's messages, which showed up as freshness values
+  of 75–160 s.
+- **Decision.** Topics `xt.events.{match_id}` and `xt.dlq.{match_id}` (one partition,
+  keyed by match_id) are never deleted. Before publishing, the replay calls
+  `prepare_run`, which ensures the topics exist and records each topic's high watermark
+  in Redis at `xtctl:{match_id}:run`. That key is outside the `xt:{match_id}:*` hot-state
+  namespace. The consumer `assign()`s its partition at that offset, with no group and no
+  commits. So restarting the consumer rebuilds state from kick-off, and the idempotent
+  writes (invariant 4) make that safe.
 - **Within a run.** `reset` messages carry an increasing `epoch`. A seek publishes
   `reset` with epoch + 1 and republishes from kick-off up to the target. Messages from an
   older epoch are dropped. A message from a newer epoch without its `reset` goes to the DLQ.
-- **Consequence.** A consumer must start after the producer has recreated the topics. The
-  test helper and `make demo` (M8) enforce that order. Phase 3, with many concurrent
-  matches, keeps one topic per match, so this still scales.
+- **Loud failures.** Broker topic auto-creation is turned off (`make up` runs
+  `rpk cluster config set auto_create_topics_enabled false`). The publisher records
+  delivery errors and raises on the next publish or flush. The consumer records broker
+  errors in `RunStats.broker_errors`. Before, both of these were silent.
+- **Consequence.** Topics grow across runs. Phase 3 can add retention
+  (`retention.ms`) per topic, since runs never need old offsets.
 
 ## ADR-012: Hot-store layout: one hash per window, eviction on match clock (M4)
 
@@ -163,3 +173,35 @@ rather than stubbed.
   "unknown type" checks for that file only.
 - The broker address is `127.0.0.1:19092`, not `localhost`, because macOS resolves
   `localhost` to `::1` first and librdkafka logs failed IPv6 connections.
+
+## ADR-013: Cold-store layout and point-in-time rules (M5)
+
+- **Tables.** These are the brief's tables plus `team_segment_stats`: fixed 10-minute
+  match-clock blocks per team, with xT generated and conceded by channel, pressures and
+  PPDA counts. The M6 flank detector needs its "as-of per-10-minute baseline" from
+  these, and it can't be rebuilt from match totals. Every table carries `match_date`, so
+  as-of filters need no joins.
+- **One definition.** Per-match aggregates reuse `features.metrics.contributions`. A
+  cold-store "xT conceded on the left" therefore means exactly what the live metric
+  means.
+- **As-of.** Every public `ColdStore` method has a required keyword-only
+  `as_of: AsOf(match_date, match_second)` and filters `match_date < as_of.match_date`.
+  That excludes matches on the same day, including the replayed match. A unit test
+  inspects the signatures, and the integration test walks 150 random as-of points across
+  every method (more than 1,000 rows checked). Season-to-date numbers are computed from
+  per-match rows at query time and never stored. Ratios such as PPDA and line height are
+  pooled from counts, not averaged.
+- **Narratives** are per team per match, built by a template from that match's
+  aggregates only, so stored text can't leak later results. Each one cites
+  `source_row_ids`: `tms:{match}:{team}` and `sub:{match}:{team}:{seq}`. Cold citations
+  in M7 use the same ids.
+- **Embeddings.** `BAAI/bge-small-en-v1.5` (384-d, normalised) on CPU, with bge's query
+  instruction prefix for queries. Vectors are stored in pgvector with an HNSW cosine
+  index. Tests and CI use `HashEmbedder` (deterministic and offline). A spot check
+  showed that bge ranks the templated narratives weakly on direction: a query about xT
+  *conceded* on the left also matches xT *generated* on the left. That is the reason for
+  the Phase 2 cross-encoder reranker. Phase 1 tools use structured queries for numbers.
+- **Migrations.** Alembic revision 0001 is hand-written. An integration test runs
+  `compare_metadata` against `stores/schema.py`, so the two can't drift apart.
+- `features/` may import `datetime.date`, which is a value type. Clocks are still banned
+  by the purity test.

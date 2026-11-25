@@ -13,8 +13,9 @@ from xtactician.config import get_settings
 from xtactician.data.loaders import load_events
 from xtactician.data.match_context import find_match
 from xtactician.replay.controller import MAX_SPEED, ReplayController, stamp
-from xtactician.replay.kafka import KafkaPublisher, recreate_topics
+from xtactician.replay.kafka import KafkaPublisher, prepare_run
 from xtactician.replay.messages import topic_for
+from xtactician.stores.hot import RunRegistry, redis_client
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -40,7 +41,8 @@ def main(argv: list[str] | None = None) -> None:
     until = None if args.until_minute is None else args.until_minute * 60
     events = stamp(load_events(s.data_dir, m.match_id), until)
     topic = topic_for(s.stream.topic_prefix, m.match_id)
-    recreate_topics(s.kafka_bootstrap, [topic, topic_for(s.stream.dlq_prefix, m.match_id)])
+    offsets = prepare_run(s.kafka_bootstrap, [topic, topic_for(s.stream.dlq_prefix, m.match_id)])
+    RunRegistry(redis_client(s.redis_url)).set(m.match_id, offsets)
     ctl = ReplayController(KafkaPublisher(s.kafka_bootstrap), topic, m.match_id, events, speed)
     teams = f"{m.home_team.name} v {m.away_team.name}"
     print(f"replaying {teams} ({m.match_id}, {split}) at {args.speed}x: {len(events)} events")

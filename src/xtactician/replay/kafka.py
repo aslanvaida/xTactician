@@ -14,13 +14,27 @@ from xtactician.replay.messages import Headers
 class KafkaPublisher:
     def __init__(self, bootstrap: str) -> None:
         self._p = Producer(
-            {"bootstrap.servers": bootstrap, "linger.ms": 2, "enable.idempotence": True}
+            {
+                "bootstrap.servers": bootstrap,
+                "linger.ms": 2,
+                "enable.idempotence": True,
+                "message.timeout.ms": 30000,
+            }
         )
+        self.errors: list[str] = []
+
+    def _on_delivery(self, err: Any, _msg: Any) -> None:
+        if err is not None:
+            self.errors.append(str(err))
 
     def publish(self, topic: str, key: bytes, value: bytes, headers: Headers) -> None:
+        if self.errors:
+            raise RuntimeError(f"delivery failed: {self.errors[0]}")
         while True:
             try:
-                self._p.produce(topic, value=value, key=key, headers=headers)
+                self._p.produce(
+                    topic, value=value, key=key, headers=headers, on_delivery=self._on_delivery
+                )
                 break
             except BufferError:
                 self._p.poll(0.05)  # local queue full: wait for deliveries
@@ -28,8 +42,8 @@ class KafkaPublisher:
 
     def flush(self) -> None:
         remaining = self._p.flush(30)
-        if remaining:
-            raise RuntimeError(f"{remaining} messages not delivered")
+        if remaining or self.errors:
+            raise RuntimeError(f"{remaining} undelivered; errors: {self.errors[:3]}")
 
 
 def ensure_topics(bootstrap: str, topics: list[str]) -> None:
@@ -57,20 +71,23 @@ def delete_topics(bootstrap: str, topics: list[str]) -> None:
             fut.result()
 
 
-def recreate_topics(bootstrap: str, topics: list[str], timeout_s: float = 30.0) -> None:
-    """Delete and recreate topics so each holds exactly one replay run (ADR-011).
+def high_watermark(bootstrap: str, topic: str) -> int:
+    """Offset the next message on the topic's single partition will get."""
+    from confluent_kafka import Consumer, TopicPartition
 
-    Deletion is asynchronous, so creation is retried until the broker accepts it.
+    probe = Consumer({"bootstrap.servers": bootstrap, "group.id": "xt-offset-probe"})
+    try:
+        _, high = probe.get_watermark_offsets(TopicPartition(topic, 0), timeout=10)
+        return int(high)
+    finally:
+        probe.close()
+
+
+def prepare_run(bootstrap: str, topics: list[str]) -> dict[str, int]:
+    """Ensure the topics exist and return each one's current end offset (ADR-011).
+
+    A replay run starts at these offsets. Consumers read from there, so earlier runs on
+    the same per-match topic are never seen and topics are never deleted.
     """
-    import time
-
-    delete_topics(bootstrap, topics)
-    deadline = time.monotonic() + timeout_s
-    while True:
-        try:
-            ensure_topics(bootstrap, topics)
-            return
-        except RuntimeError:
-            if time.monotonic() > deadline:
-                raise
-            time.sleep(0.2)
+    ensure_topics(bootstrap, topics)
+    return {t: high_watermark(bootstrap, t) for t in topics}

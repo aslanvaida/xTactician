@@ -12,7 +12,7 @@ from xtactician.config import Settings
 from xtactician.data.loaders import load_events
 from xtactician.data.match_context import load_context
 from xtactician.replay.controller import Publisher, ReplayController, StampedEvent, stamp
-from xtactician.replay.kafka import KafkaPublisher, recreate_topics
+from xtactician.replay.kafka import KafkaPublisher, prepare_run
 from xtactician.replay.messages import topic_for
 from xtactician.stores.hot import HotStore, redis_client
 from xtactician.stream.consumer import MatchConsumer, RunStats
@@ -25,6 +25,7 @@ class ReplayRun:
     snapshot: dict[str, Any]
     stats: RunStats
     controller: ReplayController
+    dlq_start_offset: int
 
 
 def stamped(settings: Settings, match_id: int, until_second: float | None) -> list[StampedEvent]:
@@ -43,7 +44,7 @@ def replay(
 ) -> ReplayRun:
     topic = topic_for(settings.stream.topic_prefix, match_id)
     dlq = topic_for(settings.stream.dlq_prefix, match_id)
-    recreate_topics(settings.kafka_bootstrap, [topic, dlq])
+    offsets = prepare_run(settings.kafka_bootstrap, [topic, dlq])
     store = HotStore(redis_client(settings.redis_url), settings.stream.hot_retention_seconds)
     store.reset(match_id)
     ctx = load_context(settings, match_id)
@@ -54,6 +55,7 @@ def replay(
         dlq_topic=dlq,
         processor=StreamProcessor(ctx, grid, engine_config(settings.stream)),
         store=store,
+        start_offset=offsets[topic],
         freshness_log=freshness_log,
     )
     result: dict[str, RunStats] = {}
@@ -63,11 +65,22 @@ def replay(
     if wrap_publisher is not None:
         pub = wrap_publisher(pub)
     ctl = ReplayController(pub, topic, match_id, stamped(settings, match_id, until_second), speed)
-    runner = threading.Thread(target=ctl.run)
+    errors: list[BaseException] = []
+
+    def run_producer() -> None:
+        try:
+            ctl.run()
+        except BaseException as exc:  # surfaced below; a bare thread would swallow it
+            errors.append(exc)
+            consumer.stop()
+
+    runner = threading.Thread(target=run_producer)
     runner.start()
     if during is not None:
         during(ctl)
     runner.join()
     t.join(timeout=120)
+    if errors:
+        raise RuntimeError(f"producer failed after {ctl.published} events") from errors[0]
     assert not t.is_alive(), "consumer did not finish"
-    return ReplayRun(store.snapshot(match_id), result["stats"], ctl)
+    return ReplayRun(store.snapshot(match_id), result["stats"], ctl, offsets[dlq])

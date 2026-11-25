@@ -59,6 +59,17 @@ committing once per milestone. Stop after M8.
 - Never call a real LLM in tests or CI. Use `FakeLLMClient`.
 - Don't invent data fields: check the JSON first.
 
+## Cold store rules
+
+- Every public `ColdStore` method takes a required keyword-only `as_of: AsOf` and filters
+  `match_date < as_of.match_date`. `test_cold_signatures.py` fails if a new method
+  doesn't.
+- Season-to-date is computed at query time from per-match rows. Never store season
+  aggregates.
+- Narratives are template text from one match's aggregates, and cite `tms:` / `sub:` row
+  ids.
+- Tests use `HashEmbedder` and the `xtactician_test` database, never the real model.
+
 ## Commands
 
 Prerequisites: `uv`, a Docker engine (Colima here) and the Compose v2 plugin
@@ -74,12 +85,14 @@ make lint / make format / make typecheck / make check
 make fit-xt             # refit artifacts/xt/xt-v1.json (deterministic)
 make explore            # re-run data exploration (evidence for DATA_NOTES)
 make list-matches ARGS="--split dev"
-make replay MATCH_ID=3754251 SPEED=20   # recreates the match topics, then publishes (SPEED=max ok)
-make consume MATCH_ID=3754251           # start after `make replay` has recreated topics
+make cold-store                          # migrate Postgres + load season with bge embeddings (~1 min)
+make replay MATCH_ID=3754251 SPEED=20   # records the run's start offsets, then publishes (SPEED=max ok)
+make consume MATCH_ID=3754251           # waits for the run, reads from its start offset
 ```
 
-Stream rules: one topic per match (`xt.events.{id}`, one partition) and the DLQ
-`xt.dlq.{id}`. Hot keys are `xt:{id}:*`. Never store wall-clock values in Redis, because
+Stream rules: one append-only topic per match (`xt.events.{id}`, one partition) and the
+DLQ `xt.dlq.{id}`. Never delete topics: Redpanda deletion is async, so recreating races
+(ADR-011). The run start offsets live in `xtctl:{id}:run`. Hot keys are `xt:{id}:*`. Never store wall-clock values in Redis, because
 snapshots must stay byte-identical across speeds. Freshness goes to `logs/freshness/`.
 
 Commits: one per milestone. No Co-Authored-By or model attribution trailers.

@@ -19,6 +19,8 @@ def test_features_package_imports_nothing_impure() -> None:
             if isinstance(node, ast.Import):
                 names = [a.name for a in node.names]
             elif isinstance(node, ast.ImportFrom) and node.module:
+                if node.module == "datetime" and {a.name for a in node.names} <= {"date"}:
+                    continue  # the `date` value type is pure; clocks (datetime.now) are not
                 names = [node.module]
             for name in names:
                 hit = {f for f in FORBIDDEN if name == f or name.startswith(f + ".")}

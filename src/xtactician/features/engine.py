@@ -17,7 +17,7 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -221,7 +221,7 @@ class FeatureEngine:
             del self._buckets[i]
 
 
-def normalize_match(raw_events: list[Mapping[str, Any]]) -> list[NormEvent]:
+def normalize_match(raw_events: Sequence[Mapping[str, Any]]) -> list[NormEvent]:
     """Stamp ``match_second`` with the canonical clock and normalise (raw must be in file order)."""
     secs = assign_match_seconds(raw_events)
     return [normalize(r, s) for r, s in zip(raw_events, secs, strict=True)]

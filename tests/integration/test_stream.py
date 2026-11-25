@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from confluent_kafka import Consumer
+from confluent_kafka import Consumer, TopicPartition
 from tests.helpers.stream import replay, stamped
 
 from xtactician.config import Settings, get_settings
@@ -49,6 +49,12 @@ def direct_snapshot(settings: Settings, until_second: float | None) -> dict[str,
     return snap
 
 
+def snapshot_diff(a: dict[str, Any], b: dict[str, Any]) -> str:
+    keys = sorted(set(a) ^ set(b))
+    changed = sorted(k for k in set(a) & set(b) if a[k] != b[k])
+    return f"only in one: {keys[:10]}; differing: {changed[:10]}"
+
+
 @pytest.fixture(scope="module")
 def ten_minutes_max(settings: Settings) -> dict[str, Any]:
     return replay(settings, MATCH, MAX_SPEED, until_second=TEN_MIN).snapshot
@@ -58,8 +64,8 @@ def test_20x_and_max_speed_snapshots_identical(
     settings: Settings, ten_minutes_max: dict[str, Any]
 ) -> None:
     run20 = replay(settings, MATCH, 20.0, until_second=TEN_MIN)
-    assert run20.stats.ended and run20.stats.dlq == 0
-    assert run20.snapshot == ten_minutes_max
+    assert run20.stats.ended and run20.stats.dlq == 0, run20.stats.summary()
+    assert run20.snapshot == ten_minutes_max, snapshot_diff(run20.snapshot, ten_minutes_max)
     assert ten_minutes_max == direct_snapshot(settings, TEN_MIN)
     p95 = run20.stats.percentile(0.95)
     assert p95 is not None and p95 < 2000, run20.stats.summary()  # SLA: event -> queryable < 2 s
@@ -133,14 +139,10 @@ def test_redelivery_is_idempotent_and_garbage_goes_to_dlq(
     run = replay(settings, MATCH, MAX_SPEED, until_second=TEN_MIN, wrap_publisher=FaultyPublisher)
     assert run.stats.dlq == 1
     assert run.snapshot == ten_minutes_max
-    c = Consumer(
-        {
-            "bootstrap.servers": settings.kafka_bootstrap,
-            "group.id": f"dlq-check-{time.time_ns()}",
-            "auto.offset.reset": "earliest",
-        }
+    c = Consumer({"bootstrap.servers": settings.kafka_bootstrap, "group.id": "dlq-check"})
+    c.assign(
+        [TopicPartition(topic_for(settings.stream.dlq_prefix, MATCH), 0, run.dlq_start_offset)]
     )
-    c.subscribe([topic_for(settings.stream.dlq_prefix, MATCH)])
     got = None
     deadline = time.time() + 15
     while got is None and time.time() < deadline:

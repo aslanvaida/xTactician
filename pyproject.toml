@@ -9,6 +9,11 @@ dependencies = [
     "pydantic-settings>=2.6",
     "confluent-kafka>=2.6",
     "redis>=5.2",
+    "sqlalchemy>=2.0",
+    "alembic>=1.13",
+    "psycopg[binary]>=3.2",
+    "pgvector>=0.3",
+    "sentence-transformers>=3.0",
 ]
 
 [dependency-groups]
@@ -16,7 +21,6 @@ dev = [
     "pytest>=8.3",
     "ruff>=0.8",
     "pyright>=1.1.390",
-    "psycopg[binary]>=3.2",
 ]
 
 [build-system]

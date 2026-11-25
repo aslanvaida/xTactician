@@ -164,3 +164,27 @@ class HotStore:
                 val: bytes | None = self.r.get(key)  # pyright: ignore[reportAssignmentType]
                 out[key] = None if val is None else val.decode()
         return out
+
+
+class RunRegistry:
+    """Where each match's current replay run starts on its topics (ADR-011).
+
+    Stored under ``xtctl:{match_id}:run``, outside the ``xt:{match_id}:*`` hot-state
+    namespace, so a hot-store reset doesn't erase it and it never appears in snapshots.
+    """
+
+    def __init__(self, client: redis.Redis) -> None:
+        self.r = client
+
+    @staticmethod
+    def key(match_id: int) -> str:
+        return f"xtctl:{match_id}:run"
+
+    def set(self, match_id: int, offsets: dict[str, int]) -> None:
+        self.r.set(self.key(match_id), json.dumps(offsets, sort_keys=True))
+
+    def get(self, match_id: int) -> dict[str, int] | None:
+        raw = self.r.get(self.key(match_id))
+        if raw is None:
+            return None
+        return {k: int(v) for k, v in json.loads(raw).items()}  # pyright: ignore[reportArgumentType]

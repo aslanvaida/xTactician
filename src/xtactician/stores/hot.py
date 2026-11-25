@@ -7,6 +7,8 @@ Every key is namespaced ``xt:{match_id}:`` (invariant 5)::
     xt:{m}:latest            HASH  "w05" / "w15" -> latest closed window_id
     xt:{m}:summaries         HASH  summary_id -> WindowSummary JSON
     xt:{m}:summary_idx       ZSET  summary_id scored by window_end
+    xt:{m}:alerts            HASH  alert_id -> Alert JSON (kept for the whole match)
+    xt:{m}:alert_idx         ZSET  alert_id scored by match_second
     xt:{m}:state             STRING latest GameStateSnapshot JSON
     xt:{m}:state_version     STRING int
     xt:{m}:state_log         HASH  state_version -> GameStateSnapshot JSON
@@ -30,6 +32,7 @@ from typing import Any
 
 import redis
 
+from xtactician.detectors.base import Alert
 from xtactician.features.outputs import MetricRow, Output, WindowSummary
 from xtactician.features.state import GameStateSnapshot
 
@@ -74,6 +77,14 @@ class HotKeys:
         return f"{self.prefix}:state_log"
 
     @property
+    def alerts(self) -> str:
+        return f"{self.prefix}:alerts"
+
+    @property
+    def alert_idx(self) -> str:
+        return f"{self.prefix}:alert_idx"
+
+    @property
     def clock(self) -> str:
         return f"{self.prefix}:clock"
 
@@ -97,7 +108,10 @@ class HotStore:
         self._newest_end: dict[int, float] = {}
 
     def write(
-        self, match_id: int, outputs: Iterable[Output], clock: tuple[float, int] | None = None
+        self,
+        match_id: int,
+        outputs: Iterable[Output | Alert],
+        clock: tuple[float, int] | None = None,
     ) -> int:
         """Apply outputs in order in one pipeline, then evict. Returns the rows written."""
         k = HotKeys(match_id)
@@ -113,6 +127,9 @@ class HotStore:
                 pipe.hset(k.latest, f"w{o.window_size_min:02d}", o.window_id)
                 newest = max(newest, o.window_end)
                 n += 1
+            elif isinstance(o, Alert):
+                pipe.hset(k.alerts, o.id, o.model_dump_json())
+                pipe.zadd(k.alert_idx, {o.id: o.match_second})
             elif isinstance(o, WindowSummary):
                 pipe.hset(k.summaries, o.id, o.model_dump_json())
                 pipe.zadd(k.summary_idx, {o.id: o.window_end})

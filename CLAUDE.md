@@ -70,6 +70,15 @@ committing once per milestone. Stop after M8.
   ids.
 - Tests use `HashEmbedder` and the `xtactician_test` database, never the real model.
 
+## Detector rules
+
+- Detectors are pure folds over engine outputs. Cooldowns run on `match_second`, and the
+  stream rebuilds detectors on every reset.
+- Baselines come from the as-of cold store (`detectors/baselines.py`) and are fixed for
+  the match.
+- Change thresholds in `DetectorSettings`, re-run `scripts/tune_flank.py --split train`,
+  and record the result in ADR-014.
+
 ## Commands
 
 Prerequisites: `uv`, a Docker engine (Colima here) and the Compose v2 plugin
@@ -85,6 +94,7 @@ make lint / make format / make typecheck / make check
 make fit-xt             # refit artifacts/xt/xt-v1.json (deterministic)
 make explore            # re-run data exploration (evidence for DATA_NOTES)
 make list-matches ARGS="--split dev"
+uv run python scripts/tune_flank.py --split dev --z 4.5 --min-value 0.10   # alert rates
 make cold-store                          # migrate Postgres + load season with bge embeddings (~1 min)
 make replay MATCH_ID=3754251 SPEED=20   # records the run's start offsets, then publishes (SPEED=max ok)
 make consume MATCH_ID=3754251           # waits for the run, reads from its start offset

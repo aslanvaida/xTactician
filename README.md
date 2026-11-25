@@ -11,7 +11,7 @@ associations seen in past matches. They are not causal claims or coaching advice
 
 ## Status
 
-Phase 1, Milestone 5 (cold store) is done. See [docs/PROGRESS.md](docs/PROGRESS.md).
+Phase 1, Milestone 6 (flank-overload detector) is done. See [docs/PROGRESS.md](docs/PROGRESS.md).
 
 ## Quick start
 
@@ -36,7 +36,7 @@ data findings in [docs/DATA_NOTES.md](docs/DATA_NOTES.md).
 | --- | --- |
 | Freshness P50 / P95 (1x / 20x) | 78 / 175 ms, 66 / 114 ms (M4, single dev match) |
 | Events/sec, one consumer at max speed | ~4,160 (M4) |
-| Alert count (dev set) | not measured yet (M6) |
+| Flank alerts, dev set (weeks 20–24) | 125 over 50 matches (2.5 per match) at z ≥ 4.5 |
 | Verifier pass rate | not measured yet (M8) |
 
 ## Data attribution

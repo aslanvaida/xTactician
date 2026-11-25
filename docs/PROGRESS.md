@@ -258,3 +258,35 @@ linger.
 **Open issues**
 - bge retrieval doesn't separate "generated" from "conceded" well on templated text.
   The Phase 2 reranker addresses this.
+
+## M6: Flank-overload detector (done)
+
+**Done**
+- `detectors/base.py`: the `Alert` and `Evidence` models, the `Detector` protocol and
+  `Cooldowns` on the match clock.
+- `detectors/flank_overload.py`, `detectors/baselines.py` (as-of baselines from the cold
+  store) and `DetectorSettings` in config.
+- The stream processor runs the detectors after every engine fold and rebuilds them on
+  reset. The hot store keeps alerts in `xt:{m}:alerts` and `xt:{m}:alert_idx`. The
+  consumer counts alerts, and the consumer CLI loads baselines from Postgres.
+- `scripts/tune_flank.py` sweeps thresholds over a split (ADR-014). Chosen: z 4.5, floor
+  0.10 xT, cooldown 5 match-minutes.
+- **Dev-set replay alert count: 125 alerts over 50 matches (2.5 per match).** Train gives
+  2.0 per match.
+- Tests: 119 unit and 12 integration, all pass.
+  - Unit: firing with exact evidence (z, window, source rows), the full-window rule
+    including the final partial window, the z threshold, the absolute floor, baseline
+    quality (too few segments, sd 0, missing), cooldown on a sustained overload (fires at
+    600/900/1200/1500), independent per-channel cooldowns, and ignoring non-matching rows.
+    Also on a real match: alerts are identical for straight, redelivered and seek-rebuilt
+    feeds.
+  - Integration: at a loose test threshold, the first 15 match-minutes at 20x and at max
+    speed produce identical Redis snapshots **including alerts**, both equal to the
+    in-process run. A seek and redelivery give the same snapshot too.
+
+**Deviations**
+- The z threshold is much higher than a textbook 2–3 because the metric is skewed. That
+  is documented with the sweep.
+
+**Open issues**
+- Alert precision is not measured yet (Phase 2 weak labels).

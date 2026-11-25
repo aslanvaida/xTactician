@@ -205,3 +205,41 @@ rather than stubbed.
   `compare_metadata` against `stores/schema.py`, so the two can't drift apart.
 - `features/` may import `datetime.date`, which is a value type. Clocks are still banned
   by the purity test.
+
+## ADR-014: Flank-overload detector definition and tuning (M6)
+
+- **Signal.** xT conceded by team T in channel c over the last 10 match-minutes. This is
+  the sum of T's two 5-minute `xt_conc:{c}` rows ending at B and at B − 300, so the engine
+  needs no extra window size. It is compared with T's **as-of** per-10-minute baseline
+  for c: full 10-minute segments of T's matches dated before this match
+  (`ColdStore.channel_baseline`). Baselines are fetched once per match, because the
+  as-of date is the same for the whole match.
+- **Rule.** It fires when `z >= 4.5`, `value >= 0.10 xT`, the baseline has at least 27
+  segments (about 3 matches) with sd > 0, and the
+  `(match, team, FLANK_OVERLOAD_RISK, channel)` key is out of its **5 match-minute**
+  cooldown. Windows shorter than 10 minutes, such as the final one, are skipped. Each
+  alert carries its evidence: the metric, value, baseline mean, SD and sample size, z,
+  the window, and the two source metric-row ids.
+- **Tuning (train split, weeks 1–19, `scripts/tune_flank.py`).** Per-10-minute xT
+  conceded is heavily right-skewed. Most segments are close to 0 and a few are large, so
+  a Gaussian z-score fires often. At z = 3.0 there were 5.4 alerts per match. I aimed for
+  about one alert per team per match to keep alert fatigue down:
+
+  | z | min xT | alerts per match (train) |
+  | --- | --- | --- |
+  | 3.0 | 0.05 | 5.42 |
+  | 4.0 | 0.05 | 2.91 |
+  | **4.5** | **0.10** | **2.02** |
+  | 5.0 | 0.10 | 1.36 |
+
+  The 10 train matches without full baselines are weeks 1–3 (fewer than 27 prior
+  segments), and they can't alert.
+- **Dev split (weeks 20–24).** 125 alerts over 50 matches: 2.5 per match, 1.25 per
+  team-match. 18 matches have no alerts.
+- **Phase 2.** Precision against weak labels (a shot or goal conceded in the same channel
+  within 10 minutes, a substitution, a Tactical Shift) will show whether a robust
+  statistic does better than the threshold tuned here. Candidates are median/MAD, or a
+  z-score on log(1 + xT).
+- **Seams.** `detectors.base.Detector` (`observe(outputs) -> alerts`), a `Cooldowns`
+  helper on the match clock, and a `StreamProcessor` detector factory. Detectors are
+  rebuilt on every epoch reset, so cooldowns replay identically after a seek.

@@ -19,10 +19,10 @@ from pathlib import Path
 
 from confluent_kafka import Consumer, Message, Producer, TopicPartition
 
-from xtactician.features.outputs import Output
+from xtactician.detectors.base import Alert
 from xtactician.replay.messages import DecodeError, EventMessage, Headers, decode
 from xtactician.stores.hot import HotStore
-from xtactician.stream.processor import StreamProcessor
+from xtactician.stream.processor import StreamOutput, StreamProcessor
 
 
 def header_list(
@@ -40,6 +40,7 @@ class RunStats:
     dlq: int = 0
     dropped: int = 0
     resets: int = 0
+    alerts: int = 0
     freshness_ms: list[float] = field(default_factory=list[float])
     broker_errors: list[str] = field(default_factory=list[str])
     wall_seconds: float = 0.0
@@ -58,6 +59,7 @@ class RunStats:
             "dlq": self.dlq,
             "dropped": self.dropped,
             "resets": self.resets,
+            "alerts": self.alerts,
             "freshness_p50_ms": self.percentile(0.50),
             "freshness_p95_ms": self.percentile(0.95),
             "events_per_sec": self.events / self.wall_seconds if self.wall_seconds else None,
@@ -114,7 +116,7 @@ class MatchConsumer:
         self._consumer.assign([TopicPartition(self.topic, 0, self.start_offset)])
         t0 = time.monotonic()
         last_msg = t0
-        pending: list[Output] = []
+        pending: list[StreamOutput] = []
         events: list[tuple[EventMessage, int]] = []
         clock: tuple[float, int] | None = None
 
@@ -175,6 +177,7 @@ class MatchConsumer:
                         stats.ended = True
                     elif res.event is not None and res.event_index is not None:
                         pending.extend(res.outputs)
+                        stats.alerts += sum(1 for o in res.outputs if isinstance(o, Alert))
                         events.append((res.event, res.event_index))
                         clock = (res.event.match_second, res.event_index)
                 flush()

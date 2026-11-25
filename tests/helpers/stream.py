@@ -8,15 +8,18 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from xtactician.config import Settings
+from xtactician.config import DetectorSettings, Settings
 from xtactician.data.loaders import load_events
-from xtactician.data.match_context import load_context
+from xtactician.data.match_context import find_match, load_context
+from xtactician.detectors.baselines import flank_baselines
+from xtactician.features.context import MatchContext
 from xtactician.replay.controller import Publisher, ReplayController, StampedEvent, stamp
 from xtactician.replay.kafka import KafkaPublisher, prepare_run
 from xtactician.replay.messages import topic_for
+from xtactician.stores.cold import ColdStore, make_engine
 from xtactician.stores.hot import HotStore, redis_client
 from xtactician.stream.consumer import MatchConsumer, RunStats
-from xtactician.stream.processor import StreamProcessor, engine_config
+from xtactician.stream.processor import StreamProcessor, engine_config, flank_factory
 from xtactician.xt.artifact import load_artifact
 
 
@@ -32,6 +35,22 @@ def stamped(settings: Settings, match_id: int, until_second: float | None) -> li
     return stamp(load_events(settings.data_dir, match_id), until_second)
 
 
+#: a deliberately loose threshold so short test replays contain alerts
+TEST_DETECTORS = DetectorSettings(flank_z_threshold=1.0, flank_min_value=0.02)
+
+
+def make_processor(
+    settings: Settings, ctx: MatchContext, detectors: DetectorSettings
+) -> StreamProcessor:
+    m = find_match(settings, ctx.match_id)
+    baselines = flank_baselines(
+        ColdStore(make_engine(settings.postgres_dsn)), ctx.team_ids, m.match_date
+    )
+    grid = load_artifact(settings.xt_artifact).to_grid()
+    factory = flank_factory(ctx.match_id, baselines, detectors)
+    return StreamProcessor(ctx, grid, engine_config(settings.stream), factory)
+
+
 def replay(
     settings: Settings,
     match_id: int,
@@ -41,6 +60,7 @@ def replay(
     wrap_publisher: Callable[[Publisher], Publisher] | None = None,
     during: Callable[[ReplayController], None] | None = None,
     freshness_log: Path | None = None,
+    detectors: DetectorSettings = TEST_DETECTORS,
 ) -> ReplayRun:
     topic = topic_for(settings.stream.topic_prefix, match_id)
     dlq = topic_for(settings.stream.dlq_prefix, match_id)
@@ -48,12 +68,11 @@ def replay(
     store = HotStore(redis_client(settings.redis_url), settings.stream.hot_retention_seconds)
     store.reset(match_id)
     ctx = load_context(settings, match_id)
-    grid = load_artifact(settings.xt_artifact).to_grid()
     consumer = MatchConsumer(
         bootstrap=settings.kafka_bootstrap,
         topic=topic,
         dlq_topic=dlq,
-        processor=StreamProcessor(ctx, grid, engine_config(settings.stream)),
+        processor=make_processor(settings, ctx, detectors),
         store=store,
         start_offset=offsets[topic],
         freshness_log=freshness_log,

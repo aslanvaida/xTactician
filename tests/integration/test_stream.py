@@ -13,21 +13,19 @@ from typing import Any
 
 import pytest
 from confluent_kafka import Consumer, TopicPartition
-from tests.helpers.stream import replay, stamped
+from tests.helpers.stream import TEST_DETECTORS, make_processor, replay, stamped
 
 from xtactician.config import Settings, get_settings
 from xtactician.data.match_context import load_context
-from xtactician.features.engine import normalize_match, run_match
 from xtactician.replay.controller import MAX_SPEED, Publisher, ReplayController
-from xtactician.replay.messages import Headers, topic_for
+from xtactician.replay.messages import EventMessage, Headers, topic_for
 from xtactician.stores.hot import HotKeys, HotStore, redis_client
 from xtactician.stream.consumer import header_list
-from xtactician.xt.artifact import load_artifact
 
 pytestmark = [pytest.mark.integration, pytest.mark.requires_data]
 
 MATCH = 3754251  # West Ham 2-0 Liverpool, 2016-01-02, week 20 (dev split)
-TEN_MIN = 600.0
+TEN_MIN = 900.0  # first 15 match-minutes: long enough for 10-minute flank windows
 
 
 @pytest.fixture(scope="module")
@@ -36,14 +34,15 @@ def settings(real_data_dir: Path) -> Settings:
 
 
 def direct_snapshot(settings: Settings, until_second: float | None) -> dict[str, Any]:
-    """The same match folded in-process (no broker) and written in one go."""
+    """The same match folded in-process (no broker), with the same detectors, written at once."""
     events = stamped(settings, MATCH, until_second)
-    norm = normalize_match([e.raw for e in events])
-    ctx = load_context(settings, MATCH)
-    outputs = run_match(ctx, load_artifact(settings.xt_artifact).to_grid(), norm)
+    proc = make_processor(settings, load_context(settings, MATCH), TEST_DETECTORS)
+    outputs: list[Any] = []
+    for i, e in enumerate(events):
+        outputs += proc.handle(EventMessage(MATCH, 0, e.match_second, e.raw, i)).outputs
     store = HotStore(redis_client(settings.redis_url), settings.stream.hot_retention_seconds)
     store.reset(MATCH)
-    store.write(MATCH, outputs, (norm[-1].match_second, norm[-1].index))
+    store.write(MATCH, outputs, (events[-1].match_second, int(events[-1].raw["index"])))
     snap = store.snapshot(MATCH)
     store.reset(MATCH)
     return snap
@@ -66,6 +65,9 @@ def test_20x_and_max_speed_snapshots_identical(
     run20 = replay(settings, MATCH, 20.0, until_second=TEN_MIN)
     assert run20.stats.ended and run20.stats.dlq == 0, run20.stats.summary()
     assert run20.snapshot == ten_minutes_max, snapshot_diff(run20.snapshot, ten_minutes_max)
+    alerts = ten_minutes_max[HotKeys(MATCH).alerts]
+    assert alerts, "expected flank alerts in the test window (loose test threshold)"
+    assert run20.stats.alerts == len(alerts)
     assert ten_minutes_max == direct_snapshot(settings, TEN_MIN)
     p95 = run20.stats.percentile(0.95)
     assert p95 is not None and p95 < 2000, run20.stats.summary()  # SLA: event -> queryable < 2 s

@@ -75,6 +75,16 @@ class StreamSettings(BaseModel):
     freshness_log_dir: Path = Path("logs/freshness")
 
 
+class DetectorSettings(BaseModel):
+    """Detector thresholds. Tuned on the train split (weeks 1-19), see ADR-014."""
+
+    flank_window_seconds: int = 600
+    flank_z_threshold: float = 4.5
+    flank_min_value: float = 0.10  # minimum xT conceded in the window (absolute floor)
+    flank_min_baseline_segments: int = 27  # ~3 prior matches of full 10-minute segments
+    cooldown_seconds: int = 300
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="XT_", env_file=".env", extra="ignore")
 
@@ -83,6 +93,7 @@ class Settings(BaseSettings):
     season_name: str = "2015/2016"
     splits: Splits = Splits()
     stream: StreamSettings = StreamSettings()
+    detectors: DetectorSettings = DetectorSettings()
     xt_artifact: Path = Path("artifacts/xt/xt-v1.json")
 
     kafka_bootstrap: str = "127.0.0.1:19092"

@@ -28,8 +28,12 @@ committing once per milestone. Stop after M8.
 
 - Event order is `(period, index)`, which is file order. Do not sort by timestamp
   (ADR-001).
-- `match_second = period_offset[period] + running_max(timestamp)`, with
-  `period_offset[2]` equal to the first-half length.
+- `match_second` comes from `xtactician.data.clock` only: the running max of the
+  timestamp within the period, pinned at Half End, plus the offset of the previous
+  periods' lengths. The replay stamps it into each message, and consumers never
+  recompute it.
+- Channels come from `xtactician.data.pitch.channel_of`, and opponent locations go through
+  `to_opponent_frame`.
 - Coordinates are in the acting team's frame and attack towards x = 120. Low y is that
   team's left. Map an opponent event into team T's frame with `(120 − x, 80 − y)`.
 - The bench comes from lineups (`positions == []` means unused sub), so

@@ -70,13 +70,22 @@ order. The match clock is
 
 - `clamped_timestamp` is the running maximum of `timestamp` within the period. It is
   non-decreasing, and it uses only past events, so it is safe for streaming.
-- `period_offset[1] = 0` and `period_offset[2]` is the length of the first half, taken
-  from the period-1 `Half End` timestamp (or the last period-1 event if that is later).
+- `period_offset[1] = 0` and `period_offset[2]` is the length of the first half. Once a
+  period's `Half End` has been seen, the clock for that period is pinned there, and the
+  pinned value is the period's length. Without a `Half End` the running maximum is used.
   This is known before any second-half event arrives.
+- Three matches have events after `Half End` within the same period. In 3754261 a
+  `Bad Behaviour` card is shown during the break with a timestamp 157.9 s after the Half
+  End. Pinning stops it from stretching the first half by about 2.6 minutes. The other
+  two (3754171, 3754048) are a few milliseconds late.
 
 A fixed offset of 2700 s would make first-half stoppage collide with the second half
 (3255 s > 2700 s in match 3754339). Displayed minutes keep StatsBomb's `minute`/`period`
-("45+9'"). Implemented and tested in M1.
+("45+10'" for minute 54).
+
+**Implemented in M1** as `xtactician.data.clock`. Over all 380 matches the clock never
+decreases, the second half starts exactly at the first-half Half End, and match lengths
+run from 5,581 s to 6,203 s.
 
 ## 2. Coordinates and orientation
 
@@ -95,7 +104,7 @@ acting team's frame, attacking towards x = 120, in both halves.** Evidence over 
 So **low y is the acting team's left**, and there is no flip at half-time. To express an
 opponent's event in team T's frame, use `(120 − x, 80 − y)`.
 
-**Channel mapping (ADR-006, implemented in M1).** The channels use the box lines, with y
+**Channel mapping (ADR-006, implemented in M1 as `xtactician.data.pitch`).** The channels use the box lines, with y
 in the acting team's frame:
 
 | channel | y range |

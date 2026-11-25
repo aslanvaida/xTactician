@@ -9,7 +9,9 @@ Short records of decisions not fixed by the brief, or where the data forced a ch
   (DATA_NOTES §1). First-half stoppage runs up to 54:15.
 - **Decision:** order events by `(period, index)`, which is file order. Compute
   `match_second = period_offset[period] + running_max(timestamp within period)`, with
-  `period_offset[2]` set to the observed first-half length (the period-1 Half End).
+  `period_offset[2]` set to the observed first-half length. The clock is pinned at a
+  period's Half End once that event is seen, so cards shown during the break don't
+  stretch the period.
 - **Consequences:** the clock is non-decreasing and uses only past events, so it is safe
   to stream. Windows are measured in elapsed playing time, and the half-time break takes
   no clock time. A 5-minute window that opens at the restart covers the end of the first
@@ -50,3 +52,12 @@ already exist. Tests that need the data skip when it is missing.
 Lanes are split at y = 18, 30, 50 and 62 in the acting team's frame, where low y is the
 team's left (DATA_NOTES §2). The penalty-area and six-yard-box edges give five lanes that
 match the usual flank and half-space definitions, without a tuned parameter.
+
+## ADR-007: Replay stamps `match_second`, and the clock rejects out-of-order input (M1)
+
+`clock.step` is a pure fold over `(period, index)`-ordered events. It raises
+`EventOrderError` on a duplicate or backwards key and does not guess. The replay
+producer (M4) computes `match_second` with this fold and sends it in each message, so
+consumers never rebuild the clock and redelivered messages carry the same value. The
+fold is causal, and a test checks that every prefix gives the same values as the full
+match.

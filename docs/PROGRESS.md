@@ -29,3 +29,29 @@
 - Tactical Shift lineups always list 11 players, even after a red card, so squad state
   must not be derived from them (DATA_NOTES §5).
 - The Langfuse self-host requirements still need checking (M8).
+
+## M1: Match clock, coordinates, channels (done)
+
+**Done**
+- `data/clock.py`: `order_key` / `sort_events` for `(period, index)`, `parse_timestamp`,
+  `ClockState` + `step` (a pure fold), `assign_match_seconds` and `display_minute`
+  (`45+n'`).
+- `data/pitch.py`: the `Channel` enum, `channel_of(y)` with boundaries that mirror exactly,
+  `mirror_channel`, `to_opponent_frame` and `x_to_metres` (105 m proxy).
+- Tests (63 in total, all pass):
+  - synthetic cases for stoppage-time ordering, the bogus-receipt clamp, a card during
+    the break, a receipt after Half End, a missing Half End, causality on prefixes,
+    out-of-order rejection and display minutes
+  - every channel boundary, and the mirror symmetry across 8,001 y values
+  - real-data checks on 4 matches for the clock
+  - both teams in 2 matches (Chelsea v Arsenal, Stoke v Bournemouth): left backs map to
+    `left` and right backs to `right`, and flipped opponent shots land near the team's
+    own goal
+- A one-off sweep over the whole season found no clock violations in any of the 380
+  matches.
+
+**Deviations**
+- The clock is pinned at `Half End`, a refinement of ADR-001 prompted by match 3754261.
+
+**Open issues**
+- None new.

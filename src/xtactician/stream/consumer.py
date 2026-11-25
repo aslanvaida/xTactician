@@ -1,0 +1,182 @@
+"""Kafka consumer adapter: per-match topic -> StreamProcessor -> HotStore.
+
+* Reads its match topic from the beginning with a fresh consumer group and commits
+  nothing. The topic holds one replay run (the producer recreates it), so restarting the
+  consumer rebuilds state from kick-off. Writes are idempotent, so this is safe.
+* Unparseable or misrouted messages go to ``{dlq_prefix}.{match_id}`` with an ``error``
+  header.
+* Freshness = ``redis_write_ts - producer_ts`` (wall clock, ns) for every folded event,
+  measured after the pipeline that made it queryable has executed. It is logged as JSONL.
+"""
+
+from __future__ import annotations
+
+import json
+import time
+import uuid
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from confluent_kafka import Consumer, Message, Producer
+
+from xtactician.features.outputs import Output
+from xtactician.replay.messages import DecodeError, EventMessage, Headers, decode
+from xtactician.stores.hot import HotStore
+from xtactician.stream.processor import StreamProcessor
+
+
+def header_list(
+    h: dict[str, str | bytes | None] | list[tuple[str, str | bytes | None]] | None,
+) -> Headers:
+    if h is None:
+        return []
+    return list(h.items()) if isinstance(h, dict) else list(h)
+
+
+@dataclass(slots=True)
+class RunStats:
+    events: int = 0
+    rows: int = 0
+    dlq: int = 0
+    dropped: int = 0
+    resets: int = 0
+    freshness_ms: list[float] = field(default_factory=list[float])
+    wall_seconds: float = 0.0
+    ended: bool = False
+
+    def percentile(self, q: float) -> float | None:
+        if not self.freshness_ms:
+            return None
+        xs = sorted(self.freshness_ms)
+        return xs[min(len(xs) - 1, int(q * len(xs)))]
+
+    def summary(self) -> dict[str, float | int | None]:
+        return {
+            "events": self.events,
+            "rows": self.rows,
+            "dlq": self.dlq,
+            "dropped": self.dropped,
+            "resets": self.resets,
+            "freshness_p50_ms": self.percentile(0.50),
+            "freshness_p95_ms": self.percentile(0.95),
+            "events_per_sec": self.events / self.wall_seconds if self.wall_seconds else None,
+        }
+
+
+class MatchConsumer:
+    def __init__(
+        self,
+        *,
+        bootstrap: str,
+        topic: str,
+        dlq_topic: str,
+        processor: StreamProcessor,
+        store: HotStore,
+        batch: int = 500,
+        freshness_log: Path | None = None,
+    ) -> None:
+        self.topic = topic
+        self.dlq_topic = dlq_topic
+        self.proc = processor
+        self.store = store
+        self.batch = batch
+        self.match_id = processor.ctx.match_id
+        self.freshness_log = freshness_log
+        self._consumer = Consumer(
+            {
+                "bootstrap.servers": bootstrap,
+                "group.id": f"xt-{self.match_id}-{uuid.uuid4().hex[:8]}",
+                "auto.offset.reset": "earliest",
+                "enable.auto.commit": False,
+            }
+        )
+        self._dlq = Producer({"bootstrap.servers": bootstrap})
+        self._stop = False
+
+    def stop(self) -> None:
+        self._stop = True
+
+    def _send_dlq(self, msg: Message, reason: str, stats: RunStats) -> None:
+        headers = [*header_list(msg.headers()), ("error", reason.encode())]
+        self._dlq.produce(self.dlq_topic, value=msg.value(), key=msg.key(), headers=headers)
+        stats.dlq += 1
+
+    def run(self, *, stop_on_end: bool = True, idle_timeout_s: float = 60.0) -> RunStats:
+        stats = RunStats()
+        log = None
+        if self.freshness_log is not None:
+            self.freshness_log.parent.mkdir(parents=True, exist_ok=True)
+            log = self.freshness_log.open("w")
+        self._consumer.subscribe([self.topic])
+        t0 = time.monotonic()
+        last_msg = t0
+        pending: list[Output] = []
+        events: list[tuple[EventMessage, int]] = []
+        clock: tuple[float, int] | None = None
+
+        def flush() -> None:
+            nonlocal clock
+            if not pending and not events:
+                return
+            stats.rows += self.store.write(self.match_id, pending, clock)
+            write_ts = time.time_ns()
+            for ev, idx in events:
+                ms = (write_ts - ev.producer_ts) / 1e6
+                stats.freshness_ms.append(ms)
+                if log is not None:
+                    rec = {
+                        "match_id": self.match_id,
+                        "index": idx,
+                        "match_second": ev.match_second,
+                        "producer_ts": ev.producer_ts,
+                        "redis_write_ts": write_ts,
+                        "freshness_ms": ms,
+                    }
+                    log.write(json.dumps(rec) + "\n")
+            stats.events += len(events)
+            pending.clear()
+            events.clear()
+
+        try:
+            while not self._stop:
+                msgs = self._consumer.consume(self.batch, timeout=0.1)
+                if not msgs:
+                    if time.monotonic() - last_msg > idle_timeout_s:
+                        break
+                    continue
+                last_msg = time.monotonic()
+                for m in msgs:
+                    if m.error() is not None:
+                        continue
+                    try:
+                        dec = decode(m.value(), header_list(m.headers()))
+                    except DecodeError as exc:
+                        self._send_dlq(m, str(exc), stats)
+                        continue
+                    res = self.proc.handle(dec)
+                    if res.dlq_reason is not None:
+                        self._send_dlq(m, res.dlq_reason, stats)
+                    elif res.dropped:
+                        stats.dropped += 1
+                    elif res.reset:
+                        flush()
+                        self.store.reset(self.match_id)
+                        clock = None
+                        stats.resets += 1
+                        stats.ended = False
+                    elif res.end:
+                        stats.ended = True
+                    elif res.event is not None and res.event_index is not None:
+                        pending.extend(res.outputs)
+                        events.append((res.event, res.event_index))
+                        clock = (res.event.match_second, res.event_index)
+                flush()
+                if stats.ended and stop_on_end:
+                    break
+        finally:
+            stats.wall_seconds = time.monotonic() - t0
+            self._dlq.flush(10)
+            self._consumer.close()
+            if log is not None:
+                log.close()
+        return stats

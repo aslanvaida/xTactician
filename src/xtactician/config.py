@@ -62,6 +62,19 @@ class Splits(BaseModel):
         raise ValueError(f"match_week {match_week} outside 1..38")
 
 
+class StreamSettings(BaseModel):
+    """Event-time windows and streaming knobs (all durations are match-clock time)."""
+
+    window_sizes_min: tuple[int, ...] = (5, 15)
+    hop_seconds: int = 60
+    summary_every_seconds: int = 300
+    hot_retention_seconds: int = 15 * 60  # windows ending earlier than now - this are evicted
+    topic_prefix: str = "xt.events"
+    dlq_prefix: str = "xt.dlq"
+    consumer_batch: int = 500
+    freshness_log_dir: Path = Path("logs/freshness")
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="XT_", env_file=".env", extra="ignore")
 
@@ -69,8 +82,10 @@ class Settings(BaseSettings):
     competition_name: str = "Premier League"
     season_name: str = "2015/2016"
     splits: Splits = Splits()
+    stream: StreamSettings = StreamSettings()
+    xt_artifact: Path = Path("artifacts/xt/xt-v1.json")
 
-    kafka_bootstrap: str = "localhost:19092"
+    kafka_bootstrap: str = "127.0.0.1:19092"
     redis_url: str = "redis://localhost:6379/0"
     postgres_dsn: str = "postgresql://xt:xt@localhost:5432/xtactician"
 

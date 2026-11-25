@@ -74,6 +74,12 @@ make lint / make format / make typecheck / make check
 make fit-xt             # refit artifacts/xt/xt-v1.json (deterministic)
 make explore            # re-run data exploration (evidence for DATA_NOTES)
 make list-matches ARGS="--split dev"
+make replay MATCH_ID=3754251 SPEED=20   # recreates the match topics, then publishes (SPEED=max ok)
+make consume MATCH_ID=3754251           # start after `make replay` has recreated topics
 ```
+
+Stream rules: one topic per match (`xt.events.{id}`, one partition) and the DLQ
+`xt.dlq.{id}`. Hot keys are `xt:{id}:*`. Never store wall-clock values in Redis, because
+snapshots must stay byte-identical across speeds. Freshness goes to `logs/freshness/`.
 
 Commits: one per milestone. No Co-Authored-By or model attribution trailers.

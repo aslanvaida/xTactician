@@ -1,0 +1,73 @@
+"""Run a real replay through Redpanda and Redis, in-process (producer + consumer threads)."""
+
+from __future__ import annotations
+
+import threading
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from xtactician.config import Settings
+from xtactician.data.loaders import load_events
+from xtactician.data.match_context import load_context
+from xtactician.replay.controller import Publisher, ReplayController, StampedEvent, stamp
+from xtactician.replay.kafka import KafkaPublisher, recreate_topics
+from xtactician.replay.messages import topic_for
+from xtactician.stores.hot import HotStore, redis_client
+from xtactician.stream.consumer import MatchConsumer, RunStats
+from xtactician.stream.processor import StreamProcessor, engine_config
+from xtactician.xt.artifact import load_artifact
+
+
+@dataclass
+class ReplayRun:
+    snapshot: dict[str, Any]
+    stats: RunStats
+    controller: ReplayController
+
+
+def stamped(settings: Settings, match_id: int, until_second: float | None) -> list[StampedEvent]:
+    return stamp(load_events(settings.data_dir, match_id), until_second)
+
+
+def replay(
+    settings: Settings,
+    match_id: int,
+    speed: float,
+    *,
+    until_second: float | None = None,
+    wrap_publisher: Callable[[Publisher], Publisher] | None = None,
+    during: Callable[[ReplayController], None] | None = None,
+    freshness_log: Path | None = None,
+) -> ReplayRun:
+    topic = topic_for(settings.stream.topic_prefix, match_id)
+    dlq = topic_for(settings.stream.dlq_prefix, match_id)
+    recreate_topics(settings.kafka_bootstrap, [topic, dlq])
+    store = HotStore(redis_client(settings.redis_url), settings.stream.hot_retention_seconds)
+    store.reset(match_id)
+    ctx = load_context(settings, match_id)
+    grid = load_artifact(settings.xt_artifact).to_grid()
+    consumer = MatchConsumer(
+        bootstrap=settings.kafka_bootstrap,
+        topic=topic,
+        dlq_topic=dlq,
+        processor=StreamProcessor(ctx, grid, engine_config(settings.stream)),
+        store=store,
+        freshness_log=freshness_log,
+    )
+    result: dict[str, RunStats] = {}
+    t = threading.Thread(target=lambda: result.setdefault("stats", consumer.run(idle_timeout_s=30)))
+    t.start()
+    pub: Publisher = KafkaPublisher(settings.kafka_bootstrap)
+    if wrap_publisher is not None:
+        pub = wrap_publisher(pub)
+    ctl = ReplayController(pub, topic, match_id, stamped(settings, match_id, until_second), speed)
+    runner = threading.Thread(target=ctl.run)
+    runner.start()
+    if during is not None:
+        during(ctl)
+    runner.join()
+    t.join(timeout=120)
+    assert not t.is_alive(), "consumer did not finish"
+    return ReplayRun(store.snapshot(match_id), result["stats"], ctl)

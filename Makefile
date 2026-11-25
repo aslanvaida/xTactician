@@ -1,7 +1,7 @@
-.PHONY: help install up down ps data explore list-matches fit-xt lint format typecheck test test-integration check
+.PHONY: help install up down ps data explore list-matches fit-xt replay consume lint format typecheck test test-integration check
 
 help:
-	@echo "install | up | down | data | explore | fit-xt | list-matches | lint | format | typecheck | test | test-integration | check"
+	@echo "install | up | down | data | explore | fit-xt | replay | consume | list-matches | lint | format | typecheck | test | test-integration | check"
 
 install:
 	uv sync
@@ -23,6 +23,15 @@ explore:
 
 fit-xt:
 	uv run python scripts/fit_xt.py
+
+MATCH_ID ?= 3754251
+SPEED ?= 20
+
+replay:
+	uv run python -m xtactician.replay --match-id $(MATCH_ID) --speed $(SPEED)
+
+consume:
+	uv run python -m xtactician.stream --match-id $(MATCH_ID)
 
 list-matches:
 	uv run python scripts/list_matches.py $(ARGS)

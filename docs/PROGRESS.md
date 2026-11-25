@@ -138,3 +138,65 @@
 - About 22k rows per match is a lot for Redis. M4 will measure write cost, and could
   store a window's rows as one hash with a field per metric, keeping the
   `(match_id, window_id, metric)` key semantics.
+
+## M4: Replay and stream pipeline (done)
+
+**Done**
+- `replay/`:
+  - `messages.py`: wire format with `kind`, `epoch` and `producer_ts` headers, plus
+    `DecodeError`
+  - `controller.py`: `ReplayController` paces on the match clock at 1x, 5x, 20x or max,
+    and supports pause, resume, set_speed and a seek that rebuilds from kick-off
+  - `kafka.py`: publisher plus topic ensure, recreate and delete
+  - CLI `python -m xtactician.replay` / `make replay`, which refuses xT training matches
+    unless `--allow-train` is passed
+- `stream/`:
+  - `processor.py`: pure handling of epochs, stale messages, DLQ cases and the engine fold
+  - `consumer.py`: `MatchConsumer` with batched Redis pipelines, a DLQ topic and the
+    per-event freshness log
+  - CLI `python -m xtactician.stream` / `make consume`
+- `stores/hot.py`:
+  - namespaced keys, one hash per window
+  - `state`, `state_version` and `state_log`, `summaries` and the `clock` key
+  - eviction on the match clock, `reset` and a deterministic `snapshot`
+- `config.py` gains `StreamSettings` (windows, hop, retention, topic prefixes, batch size,
+  log directory) and `xt_artifact`.
+- Tests: 108 unit tests (no services) and 7 integration tests, all pass.
+  - Unit tests cover encode/decode and its error cases, max-speed output order, pacing,
+    seek (epoch 1, rebuilt from index 1), pause/resume, and the processor (stale epoch,
+    epoch ahead, wrong match, unparseable event, end). A seek rebuild produces the same
+    outputs as a straight run.
+  - Integration tests (`make test-integration`) on dev match 3754251 (West Ham 2-0
+    Liverpool):
+    - **the first 10 match-minutes at 20x and at max speed give identical Redis
+      snapshots**, both equal to the engine run in-process
+    - the full match at max speed equals the in-process run, eviction leaves only the
+      last 15 match-minutes, there is one freshness log line per event, and the final
+      score is 2-0
+    - a seek back to 1:00 during a 50x run gives the same final snapshot
+    - duplicating every 7th message gives the same snapshot, and one garbage message goes
+      to the DLQ with an `error` header
+
+**Measurements** (this laptop, single containers)
+
+| run | events | freshness P50 | freshness P95 | throughput |
+| --- | --- | --- | --- | --- |
+| 1x, first 2 min | 87 | 78 ms | 175 ms | 0.73 events/s (paced) |
+| 20x, first 10 min | 395 | 66 ms | 114 ms | 14 events/s (paced) |
+| max, full match | 3,345 | 433 ms* | 745 ms* | ~4,160 events/s |
+
+\* At max speed the producer finishes in about 0.3 s, so freshness there mostly measures
+how far the consumer lags behind it. It is a throughput figure, not a latency figure.
+The 2 s P95 SLA is defined for 1x and 20x, and both are well under it. Most of the
+remaining latency comes from the consumer's 100 ms poll timeout and the producer's 2 ms
+linger.
+
+**Deviations**
+- Each replay run recreates its topics instead of appending to them (ADR-011).
+- Metric rows are stored as one hash per window, with one field per metric. The
+  idempotency key is unchanged (ADR-012).
+
+**Open issues**
+- Detectors plug into `MatchConsumer` after the engine fold (M6).
+- The integration tests use the shared Redis DB 0 and the real match topic, so don't run
+  them while a demo of the same match is live.

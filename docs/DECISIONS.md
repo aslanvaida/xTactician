@@ -127,3 +127,39 @@ match.
 The brief allows deferring this. Window betweenness needs a graph library or an O(n³)
 loop per window. It isn't needed by any Phase 1 detector or tool, so it is left out
 rather than stubbed.
+
+## ADR-011: One replay run per topic; consumers rebuild from offset 0 (M4)
+
+- **Context.** Every run starts its epochs at 0. If several runs shared a topic, a
+  consumer reading from the beginning would apply an old run's `end` and `reset` messages.
+- **Decision.** The replay CLI deletes and recreates `xt.events.{match_id}` and
+  `xt.dlq.{match_id}` before each run. Both topics have one partition, keyed by match_id,
+  which keeps per-match order. The consumer uses a fresh group id, reads from `earliest`
+  and never commits. So a consumer restart rebuilds the engine and the hot store from
+  kick-off. The idempotent writes (invariant 4) make that safe.
+- **Within a run.** `reset` messages carry an increasing `epoch`. A seek publishes
+  `reset` with epoch + 1 and republishes from kick-off up to the target. Messages from an
+  older epoch are dropped. A message from a newer epoch without its `reset` goes to the DLQ.
+- **Consequence.** A consumer must start after the producer has recreated the topics. The
+  test helper and `make demo` (M8) enforce that order. Phase 3, with many concurrent
+  matches, keeps one topic per match, so this still scales.
+
+## ADR-012: Hot-store layout: one hash per window, eviction on match clock (M4)
+
+- A window's metric rows go into a single hash `xt:{m}:win:{window_id}`, with one field
+  per metric. The `(match_id, window_id, metric)` triple stays the idempotency key, and a
+  match needs about 200 keys instead of about 22k. Write throughput at max speed is about
+  4,000 events/s, about 22k rows per match in about 0.8 s.
+- Eviction: after each write, windows whose `window_end` is more than 900 match-seconds
+  behind the newest window are deleted, together with their index entries. The cutoff
+  depends only on window ends, so the final state doesn't depend on how messages were
+  batched. Summaries and the state log are kept for the whole match. They are small and
+  are needed for narrative retrieval (Phase 2).
+- Freshness is measured per folded event as `redis_write_ts - producer_ts`, after the
+  pipeline that contains its effects has executed (at minimum the `clock` key). It is
+  logged to `logs/freshness/{match_id}.jsonl` and is never stored in Redis, so hot-store
+  snapshots stay byte-identical across speeds.
+- redis-py's type hints are incomplete. `stores/hot.py` turns off pyright's
+  "unknown type" checks for that file only.
+- The broker address is `127.0.0.1:19092`, not `localhost`, because macOS resolves
+  `localhost` to `::1` first and librdkafka logs failed IPv6 connections.

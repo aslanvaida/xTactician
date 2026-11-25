@@ -46,6 +46,7 @@ venv = ".venv"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 addopts = "-ra --strict-markers -m 'not integration'"
 markers = [
     "integration: needs docker compose services (run with `make test-integration`)",

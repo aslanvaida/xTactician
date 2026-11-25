@@ -66,7 +66,7 @@ def step(state: ClockState, event: Mapping[str, Any]) -> tuple[ClockState, float
     ts = parse_timestamp(str(event["timestamp"]))
 
     if state.period is None or period != state.period:
-        offset = 0.0 if state.period is None else state.period_offset + state.running_max
+        offset = 0.0 if state.period is None else round(state.period_offset + state.running_max, 3)
         state = replace(
             state,
             period=period,
@@ -81,7 +81,8 @@ def step(state: ClockState, event: Mapping[str, Any]) -> tuple[ClockState, float
         state = replace(state, running_max=running, period_closed=closed)
 
     state = replace(state, last_key=key)
-    return state, state.period_offset + state.running_max
+    # timestamps have millisecond precision; rounding keeps offset sums free of float noise
+    return state, round(state.period_offset + state.running_max, 3)
 
 
 def assign_match_seconds(events: Iterable[Mapping[str, Any]]) -> list[float]:

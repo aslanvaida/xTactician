@@ -79,3 +79,51 @@ match.
 - **Leakage.** Replays of train-split matches would use an in-sample grid. Dev and test
   replays (week 20+) and demos never include training matches. Later milestones check the
   replayed match against `training_match_ids`.
+
+## ADR-009: Feature windows and metric definitions (M3)
+
+- **Buckets and hop.** Counters are added up in one-minute match-clock buckets
+  (`match_second // 60`). The 5- and 15-minute rolling windows are evaluated at every
+  60 s boundary B, over `[B - size, B)`. An event at exactly B belongs to the next
+  window. A window closes when the first event with `match_second >= B` arrives, which is
+  an event-time watermark. Kafka keeps per-match order, so no lateness allowance is
+  needed. The final window closes at the final whistle (period-2 Half End) and has a
+  shorter effective duration. Rates divide by elapsed minutes in the window, so early
+  windows are not diluted. Minutes with no events still produce rows: zero counts, and
+  None for undefined ratios such as PPDA with no defensive actions.
+- **Channels.** xT and progressive actions are assigned a channel from the **start**
+  location of the move, which is where the threat is created. `xt_conc` mirrors the
+  opponent's channels into the defending team's frame, so `xt_conc:left` means "down our
+  left flank". That is the frame the flank-overload detector (M6) needs.
+- **PPDA.** Passes are the opponent's open-play passes, with the same set-piece exclusion
+  as xT, starting at x < 72 in the opponent's frame. Defensive actions are Duel/Tackle,
+  Interception, Foul Committed and Dribbled Past (a lost challenge) at x >= 48 in the
+  defender's frame. Aerial duels, pressures and recoveries are not included, which
+  follows StatsBomb's definition.
+- **Height proxy.** The mean x of the PPDA actions plus Ball Recovery, Block and
+  Clearance, excluding goalkeepers. It is reported with its sample size
+  (`def_height_n`).
+- **Progressive.** A successful open-play pass or carry that starts at x >= 48 and ends
+  at least 25% closer to (120, 40).
+- **Fatigue proxy.** Actions per minute over the last 15 minutes divided by the rate over
+  the player's first 30 minutes on the pitch. It is None until the player has been on for
+  45 minutes and has at least 10 baseline actions. About 57% of the season's 15-minute
+  player rows are None, because these conditions mostly fail in the first half. It is not
+  computed for goalkeepers.
+- **state_version.** It is bumped by the first `Half Start` of each period (both Starting
+  XIs come before it in all 380 matches), every goal (Shot/Goal or Own Goal For), every
+  card and every substitution. Metric rows carry the version at the moment their window
+  closed, which is before the closing event is applied.
+- **Squad state** comes from Starting XI, Substitution and red/second-yellow events. The
+  matchday roster comes from the lineup file with identity fields only
+  (`roster_from_lineups`), because its `positions` and `cards` fields describe the whole
+  match. Player rows are emitted only for players on the pitch at window close.
+- **Determinism.** Values are rounded to 6 decimal places, and `match_second` to
+  milliseconds. Duplicate or redelivered events (a `(period, index)` that is not greater
+  than the last one) are dropped.
+
+## ADR-010: Pass-network centrality deferred to Phase 2 (M3)
+
+The brief allows deferring this. Window betweenness needs a graph library or an O(n³)
+loop per window. It isn't needed by any Phase 1 detector or tool, so it is left out
+rather than stubbed.

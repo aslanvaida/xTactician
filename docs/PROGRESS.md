@@ -88,3 +88,53 @@
 - The far corners of the last column (y bins 0 and 7) are slightly lower than column 10.
   This is the expected shape, since there are few shots from the byline. The
   monotonicity test allows for it.
+
+## M3: Pure feature engine (done)
+
+**Done**
+- `features/`, a pure package (a test checks that it imports nothing that does I/O or
+  reads a clock):
+  - `events.py`: `NormEvent` and explicit event-type mappings
+  - `context.py`: a roster that cannot leak the future
+  - `state.py`: score, cards, squads and `state_version`
+  - `metrics.py`: definitions in the docstring
+  - `engine.py`: event-time windows, redelivery dedupe, eviction
+  - `serialize.py`: template summaries with cited row IDs
+  - `outputs.py`
+- Metrics, per team, over 5- and 15-minute windows:
+  - pressures and pressures per minute
+  - PPDA, with its numerator and denominator
+  - xT generated and conceded by channel, plus totals
+  - the defensive height proxy, with its sample size
+  - progressive passes and carries by channel
+- Metrics per player: actions, xT generated, and the fatigue ratio (15-minute windows only).
+- Game-state snapshots on every `state_version` bump, carrying the score, squads (on the
+  pitch, bench, subbed on and off, sent off, subs remaining) and cards.
+- Template summaries every 5 match-minutes and at full time.
+- `match_second` is now rounded to milliseconds, which removes float noise from adding
+  the period offset.
+- Tests (93 in total, all pass):
+  - a hand-built synthetic match with every expected value worked out in comments: a
+    boundary event, a partial first window, a 0-event window, the final partial window, a
+    second yellow becoming a red, a sub at half-time, and state versions on the rows
+  - real-match golden values for Chelsea 2-0 Arsenal, window 30:00–45:00, checked against
+    an independent recount from the raw JSON, plus the final state (Arsenal end with 9
+    players, Chelsea's bench has 4 left)
+  - **determinism**: for the synthetic match and the real match 3754339, feeding events
+    in order, one by one, in random chunks and with overlapping redelivery and duplicates
+    gives byte-identical output (5 seeds each)
+  - eviction keeps at most 16 buckets
+- Season sweep (not a test, 40 s): all 380 final scores rebuilt from events match the
+  official results. Squads always add up to 11 (on the pitch plus sent off). Sub counts
+  match DATA_NOTES. The 15-minute PPDA deciles run from 5.1 to 29.0. The median is 21.9k
+  metric rows per match, with 19–21 summaries.
+
+**Deviations**
+- Pass-network centrality is deferred to Phase 2 (ADR-010).
+
+**Open issues**
+- Window sizes and metric parameters live in `EngineConfig` / `MetricParams`. They will
+  be wired into `config.py` settings when the stream adapter is built (M4).
+- About 22k rows per match is a lot for Redis. M4 will measure write cost, and could
+  store a window's rows as one hash with a field per metric, keeping the
+  `(match_id, window_id, metric)` key semantics.

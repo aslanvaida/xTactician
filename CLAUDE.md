@@ -48,7 +48,13 @@ committing once per milestone. Stop after M8.
 
 ## Code rules
 
-- `features/` is pure: no I/O and no framework imports. The Kafka consumer is a thin adapter.
+- `features/` is pure: no I/O and no framework imports (enforced by
+  `test_features_purity.py`). The Kafka consumer is a thin adapter around
+  `FeatureEngine.process`.
+- Metric definitions live in the `features/metrics.py` docstring and ADR-009. Change both
+  together.
+- Never read lineup `positions` or `cards` for live state. Use
+  `features.context.roster_from_lineups`.
 - Routing is rules or a small classifier, never an LLM call.
 - Never call a real LLM in tests or CI. Use `FakeLLMClient`.
 - Don't invent data fields: check the JSON first.

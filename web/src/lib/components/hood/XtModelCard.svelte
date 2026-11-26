@@ -5,7 +5,8 @@
   let grid = $state<XTGridOut | null>(null);
   $effect(() => { api.xtGrid().then((g) => (grid = g)).catch(() => {}); });
   const max = $derived(grid ? Math.max(...grid.grid) : 1);
-  const step = (v: number) => Math.min(5, Math.floor((v / max) * 6));
+  // square-root display scale: values are tiny except in front of goal
+  const step = (v: number) => Math.min(5, Math.floor(Math.sqrt(Math.max(0, v) / max) * 6));
 </script>
 
 {#if grid}
@@ -22,6 +23,7 @@
       <dt>Version</dt><dd class="mono">{grid.model_version}</dd>
       <dt>Content hash</dt><dd class="mono">{grid.content_hash}</dd>
       <dt>Trained on</dt><dd class="num">match weeks {grid.training_match_weeks[0]}–{grid.training_match_weeks[1]} · {grid.n_training_matches} matches</dd>
+      <dt>Scale</dt><dd class="caption">square-root shading (display only)</dd>
       <dt>Peak</dt><dd class="num">{max.toFixed(3)} (central zone in front of goal)</dd>
     </dl>
   </div>

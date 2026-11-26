@@ -86,7 +86,9 @@ class DetectorSettings(BaseModel):
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="XT_", env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_prefix="XT_", env_file=".env", extra="ignore", env_nested_delimiter="__"
+    )
 
     data_dir: Path = Path("data/raw")
     competition_name: str = "Premier League"

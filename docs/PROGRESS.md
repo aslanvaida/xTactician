@@ -649,3 +649,50 @@ linger.
   - the determinism re-run wiped and rebuilt in 394 ms with **identical** SHA-256 at
     the 1260 s boundary (32 windows)
   - chaos 429 gave a template fallback in 58 ms, and a timeout gave one in 2,079 ms
+
+## M9 / F7: Playwright e2e, screenshot loop, README, final demo (done)
+
+- **E2E isolation**: Playwright starts its own demo on :8765 against a throwaway
+  Redis container on :6380, so keys and pub/sub channels are isolated, plus topics
+  `xt.e2e.events` / `xt.e2e.dlq` (made possible by `env_nested_delimiter="__"` in
+  settings). Postgres is shared read-only. `make e2e` and `make screenshots`.
+- **E2E results: 7 of 7 pass** in about 41 s:
+  - the lobby hides scores, and training matches are disabled with ADR-008
+  - at 20x until the first alert, a citation opens a drawer whose value equals the card
+    (0.235)
+  - a suggested question gets a structured answer with citations
+  - seeking back to 5:00 rolls the clock back to 6′ or earlier, the score to 0:0 and
+    the alerts to 0
+  - the determinism re-run shows identical fingerprints
+  - chaos 429 gives a degraded answer in under 3 s
+  - the scouting banner reads "before 2 Jan 2016"
+- **Screenshot review loop**: three rounds at 1440 × 900 in both themes, plus a mobile
+  shot. Fixed:
+  - Ask was not in the first viewport (the alert list now scrolls within 46vh).
+  - Summaries had a stretched empty panel.
+  - Citation and source labels were raw ids; they are now readable labels.
+  - Select boxes were unthemed.
+  - The state row in the drawer showed a "17.6–17.6" window; it now shows the moment
+    and the score.
+  - The xT heatmap was nearly flat; a square-root display scale is labelled as such.
+  - UI receive latency counted the stale last event of a paused replay (5.3 s); it now
+    samples only new events while playing (2 new Vitest tests).
+  - Mobile overflowed (scoreboard, tabs, select); `scrollWidth` now equals
+    `clientWidth`, asserted by the screenshot spec.
+- **Contrast**: computed WCAG ratios for every text token on bg, surface and surface-2.
+  The light amber and ok tokens were darkened, and the minimum is now 4.51:1 in both
+  themes.
+- **Frame budget**: measured in headless Chromium at 1440 × 900. At 50x and at max
+  speed (a full match with 5 alerts), frame deltas were P99 16.8 ms (vsync) with
+  **0 long tasks**.
+- `make demo` serves the new UI (lobby, autostarted match, fake-LLM badge). The README
+  has screenshots, a frontend section, a 3-minute demo script and e2e isolation notes.
+- **Final gates**:
+  - Python: 181 unit and 26 integration tests, ruff and strict pyright.
+  - Web: 25 Vitest tests, svelte-check, tsc, ESLint, the OpenAPI type-drift check and
+    7 Playwright tests.
+
+**Not done / open**
+- F8 (the full-time recap) was not started. It is a stretch goal.
+- No real Claude run (no credentials on this machine). Everything shown uses the
+  labelled deterministic fake.

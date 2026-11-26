@@ -54,7 +54,9 @@
 
 <style>
   .match { display: grid; gap: var(--s3); }
-  .tabs { display: flex; gap: var(--s1); align-items: center; border-bottom: 1px solid var(--line); }
+  .tabs { display: flex; flex-wrap: wrap; gap: var(--s1); align-items: center; border-bottom: 1px solid var(--line); }
+  .tabs button { white-space: nowrap; }
+  @media (max-width: 720px) { .tabs button { font-size: var(--fs-md); padding: var(--s1) var(--s2); } .persp { width: 100%; } }
   .tabs button {
     background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0;
     font-family: var(--font-display); font-size: var(--fs-lg); letter-spacing: 0.06em; text-transform: uppercase;

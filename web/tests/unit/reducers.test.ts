@@ -84,3 +84,16 @@ describe("UI leakage guard", () => {
     expect(eventsAsOf(s)).toHaveLength(1);
   });
 });
+
+describe("receive latency", () => {
+  it("samples only when a new event arrives (not while paused)", () => {
+    let s = applyTick(initialState(1), snapshot(600), NS);
+    expect(s.receiveLatencyMs).toHaveLength(1);
+    s = applyTick(s, snapshot(600, { status: "paused" }), NS + 5e9); // same last_event, 5 s later
+    expect(s.receiveLatencyMs).toHaveLength(1);
+  });
+  it("ignores the stale last event of a paused replay on first load", () => {
+    const s = applyTick(initialState(1), snapshot(600, { status: "paused" }), NS + 300e9);
+    expect(s.receiveLatencyMs).toHaveLength(0);
+  });
+});

@@ -58,7 +58,12 @@
           <dt>Kind</dt><dd>{ev.kind} · {ev.label}</dd>
           {#each Object.entries(ev.keys) as [k, v] (k)}<dt>{k}</dt><dd class="mono">{v}</dd>{/each}
           {#if ev.value != null}<dt>Value</dt><dd class="mono value">{fmtVal(ev.value)}</dd>{/if}
-          {#if ev.window}<dt>Window</dt><dd class="mono">{(ev.window.start / 60).toFixed(1)}–{(ev.window.end / 60).toFixed(1)} match-min{ev.window.size_min ? ` (${ev.window.size_min}′)` : ""}</dd>{/if}
+          {#if ev.kind === "state" && ev.details}
+            {@const score = (ev.details["score"] as [number, number][] | undefined) ?? []}
+            <dt>Score</dt><dd class="mono">{score.map(([, g]) => g).join("–")}</dd>
+          {/if}
+          {#if ev.window && ev.kind === "state"}<dt>At</dt><dd class="mono">{(ev.window.start / 60).toFixed(1)} match-min</dd>
+          {:else if ev.window}<dt>Window</dt><dd class="mono">{(ev.window.start / 60).toFixed(1)}–{(ev.window.end / 60).toFixed(1)} match-min{ev.window.size_min ? ` (${ev.window.size_min}′)` : ""}</dd>{/if}
           {#if ev.match}<dt>Match</dt><dd class="mono">{ev.match.match_id}{ev.match.match_date ? ` · ${ev.match.match_date}` : ""}</dd>{/if}
           <dt>Valid as of</dt><dd class="mono">{ev.as_of}</dd>
         </dl>

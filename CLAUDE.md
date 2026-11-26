@@ -140,7 +140,10 @@ make explore            # re-run data exploration (evidence for DATA_NOTES)
 make list-matches ARGS="--split dev"
 uv run python scripts/tune_flank.py --split dev --z 4.5 --min-value 0.10   # alert rates
 make cold-store                          # migrate Postgres + load season with bge embeddings (~1 min)
-make demo MATCH_ID=3754251 SPEED=20     # everything in one process; dashboard http://127.0.0.1:8000/?match=ID
+make demo MATCH_ID=3754251 SPEED=20     # API + UI + replay sessions in one process; lobby at http://127.0.0.1:8000
+make web / make web-types               # rebuild web/dist (committed) / regenerate TS types from OpenAPI
+make test-web                           # svelte-check, tsc, ESLint, Vitest, type-drift check
+make e2e / make screenshots             # Playwright (isolated: Redis :6380, topics xt.e2e.*)
 make demo-check MATCH_ID=3754251 SPEED=20  # headless: waits for full time, writes docs/results/demo-*.json
 make up-observability                   # + Langfuse v4 at http://localhost:3000 (pk-lf-local-dev / sk-lf-local-dev)
 make replay MATCH_ID=3754251 SPEED=20   # records the run's start offsets, then publishes (SPEED=max ok)

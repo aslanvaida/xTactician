@@ -67,4 +67,10 @@
   .right { grid-area: right; justify-self: end; }
   .controls { grid-area: controls; }
   @media (max-width: 1100px) { .board { grid-template-columns: 1fr; grid-template-areas: "score" "clock" "right" "controls"; } .right { justify-self: start; } }
+  @media (max-width: 720px) {
+    .score { flex-wrap: wrap; row-gap: 0; }
+    .name { font-size: var(--fs-lg); }
+    .name.we::after { content: ""; }
+    .goals, .minute { font-size: var(--fs-2xl); }
+  }
 </style>

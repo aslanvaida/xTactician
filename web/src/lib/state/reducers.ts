@@ -41,10 +41,15 @@ export function applyTick(s: MatchState, tick: Snapshot, receivedNs: number): Ma
   if (prev && tick.state_version !== prev.state_version) {
     versionBump = { version: tick.state_version, reason: tick.state_reason ?? null, at: receivedNs };
   }
-  const lat =
-    tick.last_event != null
-      ? [...s.receiveLatencyMs, (receivedNs - tick.last_event.producer_ts_ns) / 1e6].slice(-MAX_LATENCY_SAMPLES)
-      : s.receiveLatencyMs;
+  // sample only when a new event arrived: while paused, the same last_event keeps ageing
+  // ... and only while playing: a paused or finished replay's last event is arbitrarily old
+  const fresh =
+    tick.last_event != null &&
+    tick.replay?.status === "playing" &&
+    tick.last_event.producer_ts_ns !== prev?.last_event?.producer_ts_ns;
+  const lat = fresh
+    ? [...s.receiveLatencyMs, (receivedNs - tick.last_event!.producer_ts_ns) / 1e6].slice(-MAX_LATENCY_SAMPLES)
+    : s.receiveLatencyMs;
   const base: MatchState = {
     ...s,
     snapshot: tick,

@@ -10,6 +10,8 @@ the retrieved context before anyone sees it.
 This is a decision-support demo on historical data. Recommendations describe
 associations seen in past matches. They are not causal claims or coaching advice.
 
+![Live view: pitch with channel threat overlay, defensive-height proxy and fading event marks; alert feed with the detector's baseline strip and a verified, cited explanation](docs/screenshots/live-dark.png)
+
 ## What is measured
 
 | Claim | How it is checked |
@@ -52,6 +54,65 @@ Claude. The real `AnthropicClient` (`claude-haiku-5-5`, structured output) is te
 against a mocked transport for request shape and for 429/5xx/timeout/refusal handling.
 Set `ANTHROPIC_API_KEY` and `make demo-check` uses it.
 
+## The frontend (M9)
+
+The UI is a Vite + Svelte 5 + strict TypeScript app (ADR-017). The built bundle in
+`web/dist` is committed, so `make demo` needs no Node. It has four views:
+
+- **Lobby**: matches by split, with no scores. Training matches are disabled (ADR-008).
+- **Live**:
+  - a hand-drawn pitch in the chosen team's frame, with channel threat, the defensive
+    height proxy and fading event marks
+  - alerts with the detector's own baseline distribution and verified, footnoted
+    explanations
+  - an ask box, pressing and channel timelines, the squad (action-rate decay proxy) and
+    template summaries
+- **Scouting**: as-of season context, locked to the match date.
+- **Under the hood**: freshness, the trace waterfall, verifier outcomes, a determinism
+  check, the chaos panel and the xT model card.
+
+Every number comes from an API response. Every citation opens the stored row it came
+from. The fake LLM, fallbacks and proxies are labelled as such.
+
+| | |
+| --- | --- |
+| ![Lobby](docs/screenshots/lobby-dark.png) | ![Evidence drawer](docs/screenshots/evidence-dark.png) |
+| ![Scouting, as of the match date](docs/screenshots/scouting-dark.png) | ![Under the hood](docs/screenshots/hood-dark.png) |
+| ![Live, light theme](docs/screenshots/live-light.png) | ![Under the hood, light theme](docs/screenshots/hood-light.png) |
+
+### How to demo it in 3 minutes
+
+1. **0:00** `make up && make demo`, then open http://127.0.0.1:8000. Point out that the
+   lobby has no scores and the training matches are greyed out (hover shows why).
+2. **0:20** Pick **West Ham United v Liverpool, 2 Jan 2016** as West Ham at 20x. The
+   clock, score and pitch update every second. Toggle the overlay (xT conceded /
+   generated / progressive, 15′ / 5′). The dashed line is the defensive-height
+   *proxy*.
+3. **0:50** At about 10′ the first **flank alert** slides in. The strip shows this
+   window's xT conceded against the detector's own pre-match distribution
+   (173 segments from 19 earlier matches, z ≈ 5–6). Click a footnote: the drawer shows
+   the exact stored row, and its value matches the card.
+4. **1:20** Click a suggestion chip in **Ask**. A verified answer arrives with
+   citations as of the current minute. The badge says the LLM is a deterministic fake
+   unless `ANTHROPIC_API_KEY` is set.
+5. **1:45** Drag the scrubber back to 5′. The clock, score and alerts roll back
+   ("rebuilding from kick-off"). Nothing from the future survives a seek.
+6. **2:05** **Scouting**: the banner reads "Showing 19 matches before 2 Jan 2016";
+   these are the detector's baselines.
+7. **2:25** **Under the hood**:
+   - **Re-run to here at max speed** pauses, wipes the hot store and rebuilds it through
+     Redpanda at max speed. The SHA-256 fingerprints match ✓.
+   - The alert's **trace** runs `replay.publish` → … → `sse.deliver`.
+   - With `XT_DEV_CHAOS=1`, **Inject 429** shows a template fallback arriving in about
+     60 ms, well under the 3 s budget.
+
+### E2E isolation
+
+`make e2e` starts its own demo on :8765 against a throwaway Redis container on :6380
+(keys *and* pub/sub channels isolated) and its own Kafka topic prefix
+(`xt.e2e.events` / `xt.e2e.dlq`). It never touches a live `make demo`. Postgres (cold
+store) is shared read-only. `make screenshots` regenerates `docs/screenshots/`.
+
 ## Architecture
 
 ```
@@ -93,10 +154,12 @@ make install          # uv sync (Python 3.12)
 make data             # StatsBomb EPL 2015/16 (~1.2 GB)
 make up               # Redpanda, Redis 8, Postgres 16 + pgvector
 make cold-store       # season aggregates + narrative embeddings (~1 min)
-make demo MATCH_ID=3754251 SPEED=20     # then open http://127.0.0.1:8000/?match=3754251
+make demo                                 # lobby at http://127.0.0.1:8000 (autostarts MATCH_ID)
 make demo-check MATCH_ID=3754251 SPEED=20   # headless run that writes docs/results/
 make test             # unit tests (no services)
-make test-integration # stream, cold store, generation and trace tests (needs make up)
+make test-integration # stream, cold store, generation, API and trace tests (needs make up)
+make test-web         # svelte-check, tsc, ESLint, Vitest, OpenAPI type-drift check
+make e2e              # Playwright end-to-end (isolated Redis/topics)
 ```
 
 Optional: `make up-observability` starts self-hosted Langfuse v4 at http://localhost:3000.

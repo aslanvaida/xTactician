@@ -70,7 +70,7 @@
 <style>
   .feed { background: var(--surface); border: 1px solid var(--line); padding: var(--s3); display: grid; gap: var(--s2); min-width: 0; }
   .count { color: var(--amber); font-size: var(--fs-md); }
-  ol { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s3); max-height: 70vh; overflow-y: auto; }
+  ol { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s3); max-height: 46vh; overflow-y: auto; padding-right: 4px; }
   .card { border-top: 1px solid var(--line); padding-top: var(--s3); display: grid; gap: var(--s2); min-width: 0; }
   .card:first-child { border-top: 0; padding-top: 0; }
   .card.fresh { box-shadow: inset 3px 0 0 var(--amber); padding-left: var(--s2); animation: wash 1.2s ease-out 1; }

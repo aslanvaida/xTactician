@@ -36,7 +36,7 @@
   .main { grid-area: main; min-width: 0; }
   .rail { grid-area: rail; display: grid; gap: var(--s3); min-width: 0; position: sticky; top: var(--s3); max-height: calc(100vh - 2 * var(--s3)); overflow-y: auto; }
   .lower { grid-area: lower; display: grid; gap: var(--s3); min-width: 0; }
-  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); align-items: start; }
   @media (max-width: 1100px) {
     .live { grid-template-columns: 1fr; grid-template-areas: "main" "rail" "lower"; }
     .rail { position: static; max-height: none; }

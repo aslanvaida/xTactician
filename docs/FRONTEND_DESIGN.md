@@ -14,15 +14,15 @@ glows, floats or uses gradients. Hierarchy comes from line weight, type and spac
 | `--surface-2` | `#16211c` | `#ecebe3` | inset areas, hover |
 | `--chalk` | `#e6e9e1` | `#18211c` | primary text, pitch lines |
 | `--chalk-2` | `#a9b2a8` | `#4b564f` | secondary text |
-| `--chalk-3` | `#7d877d` | `#69736c` | captions and axes (AA on `--surface` at 12 px+, checked in F7) |
+| `--chalk-3` | `#8a948a` | `#5f6a63` | captions and axes |
 | `--line` | `rgba(230,233,225,.16)` | `rgba(24,33,28,.16)` | hairlines, grid |
 | `--line-strong` | `rgba(230,233,225,.42)` | `rgba(24,33,28,.42)` | pitch markings |
-| `--amber` | `#f2a93b` | `#b5650a` | **alerts and the current minute only** |
+| `--amber` | `#f2a93b` | `#94520a` | **alerts and the current minute only** |
 | `--amber-wash` | `rgba(242,169,59,.14)` | `rgba(181,101,10,.12)` | alert highlight |
 | `--team-a` | `#6fb1df` | `#1f6fa8` | Team A identity (sky blue, Okabe-Ito based) |
 | `--team-b` | `#cf8fbb` | `#9a3f7c` | Team B identity (reddish purple) |
-| `--ok` | `#7cc79b` | `#1f7a43` | verified, within SLA |
-| `--warn` | `#e3cd6a` | `#8a6d00` | repaired, near SLA |
+| `--ok` | `#7cc79b` | `#1b6c3b` | verified, within SLA |
+| `--warn` | `#e3cd6a` | `#7a6000` | repaired, near SLA |
 | `--crit` | `#e7776e` | `#b3261e` | fallback, over SLA, error |
 | `--seq-0`…`--seq-5` | `#18302a → #2f5d4f → #4f8a72 → #86b89a → #c6e0c9 → #f0f5ea` (chalk green) | the inverse ramp on paper | threat overlay: sequential and single-hue, so it never competes with amber |
 
@@ -129,7 +129,7 @@ changes. Nothing loops. All of it is disabled under reduced motion.
 
 ## Accessibility
 
-- AA contrast for every text token pair in both themes, checked in the F7 screenshot loop.
+- AA contrast for every text token on `--bg`, `--surface` and `--surface-2` in both themes, computed in F7. The minimum is 4.51:1, after darkening the light amber and ok tokens.
 - Visible focus: a 2 px `--chalk` outline offset by 2.
 - The drawer traps focus and closes with Esc.
 - Every SVG chart has `role="img"` and an `aria-label` summarising its current values.

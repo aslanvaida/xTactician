@@ -13,7 +13,12 @@
     void store.state.epoch;
     api.summaries(store.matchId).then((x) => (items = [...x].reverse().slice(0, 8))).catch(() => {});
   });
-  const shortId = (id: string) => id.split("|").slice(1).join(" · ");
+  // "3754251|w05-01800|team:40:xt_gen:left" -> "xt_gen · left · team 40"
+  function chipLabel(id: string): string {
+    const metric = id.split("|")[2] ?? id;
+    const [, team, name, ch] = metric.split(":");
+    return [name, ch?.replace(/_/g, " "), team ? `team ${team}` : null].filter(Boolean).join(" · ");
+  }
 </script>
 
 <section class="panel" aria-labelledby="sum-title">
@@ -27,7 +32,7 @@
         <span class="text">{it.text}</span>
         <span class="chips">
           {#each it.source_row_ids.slice(0, 6) as rid (rid)}
-            <button type="button" class="chip" onclick={(e) => drawer.open({ citationId: rid, context: `summary ${Math.round(it.window_start / 60)}–${Math.round(it.window_end / 60)}′` }, e.currentTarget)}>{shortId(rid).replace(/^w05-\d+ · /, "")}</button>
+            <button type="button" class="chip" onclick={(e) => drawer.open({ citationId: rid, context: `summary ${Math.round(it.window_start / 60)}–${Math.round(it.window_end / 60)}′` }, e.currentTarget)}>{chipLabel(rid)}</button>
           {/each}
           {#if it.source_row_ids.length > 6}<span class="caption">+{it.source_row_ids.length - 6} more</span>{/if}
         </span>
@@ -37,7 +42,7 @@
 </section>
 
 <style>
-  .panel { background: var(--surface); border: 1px solid var(--line); padding: var(--s3); display: grid; gap: var(--s2); min-width: 0; }
+  .panel { background: var(--surface); border: 1px solid var(--line); padding: var(--s3); display: grid; gap: var(--s2); min-width: 0; align-content: start; }
   ol { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); max-height: 320px; overflow-y: auto; }
   li { display: grid; grid-template-columns: 64px 1fr; gap: 2px var(--s2); border-top: 1px solid var(--line); padding-top: var(--s2); }
   .when { color: var(--chalk-3); font-size: var(--fs-sm); }

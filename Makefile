@@ -1,6 +1,6 @@
 .PHONY: help install up down ps data explore list-matches fit-xt replay consume cold-store demo demo-check up-observability lint format typecheck test test-integration check
 
-.PHONY: web web-types test-web
+.PHONY: web web-types test-web e2e screenshots
 
 web:  ## rebuild the committed UI bundle in web/dist (needs Node >= 20)
 	cd web && npm ci --no-audit --no-fund && npm run build
@@ -8,6 +8,12 @@ web:  ## rebuild the committed UI bundle in web/dist (needs Node >= 20)
 web-types:  ## regenerate web/src/lib/api/schema.d.ts from the FastAPI OpenAPI schema
 	uv run python scripts/export_openapi.py build/openapi.json
 	cd web && npm run types
+
+e2e:  ## Playwright e2e against an isolated demo (own Redis :6380, own topics); needs make up + cold-store
+	cd web && npx playwright test tests/e2e/demo.spec.ts
+
+screenshots:  ## regenerate docs/screenshots (both themes, 1440x900, plus mobile)
+	cd web && npx playwright test tests/e2e/screenshots.spec.ts
 
 test-web:  ## svelte-check, tsc, eslint, vitest, and drift checks for types and dist
 	uv run python scripts/export_openapi.py build/openapi.json

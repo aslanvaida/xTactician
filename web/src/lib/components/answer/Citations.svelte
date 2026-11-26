@@ -5,10 +5,23 @@
 
   let { citations, outcome, degraded = false, context = "" }: { citations: Citation[]; outcome: string; degraded?: boolean; context?: string } = $props();
 
+  // human-readable source labels; the full id is in the drawer and the aria-label
   function describe(c: Citation): string {
-    if (c.source === "cold") return `cold · ${c.id}${c.match_date ? ` · ${c.match_date}` : ""}`;
+    if (c.source === "cold") {
+      const [kind] = c.id.split(":");
+      const what = ({ tms: "team match row", sub: "substitution", card: "card", narr: "match narrative", std: "season to date", subs: "substitution pattern" } as Record<string, string>)[kind ?? ""] ?? "cold row";
+      return `cold · ${what}${c.match_date ? ` · ${c.match_date}` : ""}`;
+    }
     const parts = c.id.split("|");
-    return `hot · ${parts.slice(1).join(" · ")}${c.match_minute != null ? ` · as of ${c.match_minute}′` : ""}`;
+    const at = c.match_minute != null ? ` · as of ${c.match_minute}′` : "";
+    if (parts[1] === "state") {
+      const extra = parts[3] === "card" ? " · card" : parts[3] === "squad" ? " · squad" : "";
+      return `hot · game state ${parts[2]}${extra}${at}`;
+    }
+    if (parts[1] === "FLANK_OVERLOAD_RISK") return `hot · alert evidence · ${parts[3]}${at}`;
+    const [, team, name, ch] = (parts[2] ?? "").split(":");
+    const win = parts[1]?.startsWith("w15") ? "15′" : parts[1]?.startsWith("w05") ? "5′" : "";
+    return `hot · ${name ?? parts[2]}${ch ? ` · ${ch.replace(/_/g, " ")}` : ""} · team ${team} · ${win} window${at}`;
   }
 </script>
 

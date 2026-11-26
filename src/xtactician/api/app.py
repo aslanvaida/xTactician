@@ -47,6 +47,8 @@ from xtactician.api.models import (
     MatchListItem,
     OutcomeLogItem,
     SearchHit,
+    SessionOut,
+    SessionRequest,
     Snapshot,
     SpanOut,
     Squad,
@@ -113,10 +115,16 @@ class AppCtx:
     llm: LLMClient | None
     embedder: Embedder | None
     delivery_log: Path | None
+    sessions: Any = None  # xtactician.session.SessionManager (demo process only)
     runtimes: dict[int, MatchRuntime] = field(default_factory=dict[int, MatchRuntime])
     monitors: dict[int, FreshnessMonitor] = field(default_factory=dict[int, FreshnessMonitor])
     delivery_ms: deque[float] = field(default_factory=lambda: deque[float](maxlen=2000))
     _matches: dict[int, MatchInfo] | None = None
+
+    def register(self, session: Any) -> None:
+        """Expose a replay session's controller and services to the endpoints."""
+        self.ctls[session.match_id] = session.ctl
+        self.svcs[session.match_id] = session.svc
 
     def matches(self) -> dict[int, MatchInfo]:
         if self._matches is None:
@@ -203,6 +211,7 @@ def create_app(
     controllers: dict[int, Any] | None = None,
     services: dict[int, MatchServices] | None = None,
     delivery_log: Path | None = None,
+    sessions: Any = None,
 ) -> FastAPI:
     s = settings or get_settings()
     app = FastAPI(title="xTactician", version="0.9.0")
@@ -214,6 +223,7 @@ def create_app(
         embedder,
         delivery_log,
     )
+    cx.sessions = sessions
     app.state.cx = cx
 
     # --- meta --------------------------------------------------------------------------------
@@ -364,6 +374,28 @@ def create_app(
                 events_channel(match_id), json.dumps({**body, "trace": current_carrier()})
             )
         return SSEAnswer.model_validate(body)
+
+    @app.get("/api/session", response_model=SessionOut)
+    def current_session() -> SessionOut:
+        cur = cx.sessions.current if cx.sessions is not None else None
+        if cur is None:
+            return SessionOut(match_id=None, status=None, can_start=cx.sessions is not None)
+        return SessionOut(match_id=cur.match_id, status=cur.ctl.status, can_start=True)
+
+    @app.post("/api/matches/{match_id}/session", response_model=SessionOut)
+    def start_session(match_id: int, req: SessionRequest) -> SessionOut:
+        if cx.sessions is None:
+            raise HTTPException(409, "this process cannot start replays (run `make demo`)")
+        m = cx.match(match_id)
+        if s.splits.split_of(m.match_week) == "train":
+            raise HTTPException(
+                403, "training match: the xT grid was fitted on weeks 1-19 (ADR-008)"
+            )
+        sess = cx.sessions.start(
+            match_id, speed=float("inf") if req.speed is None else req.speed, paused=req.paused
+        )
+        cx.register(sess)
+        return SessionOut(match_id=match_id, status=sess.ctl.status, can_start=True)
 
     @app.post("/api/matches/{match_id}/control", response_model=ControlResult)
     def control(match_id: int, req: ControlRequest) -> ControlResult:

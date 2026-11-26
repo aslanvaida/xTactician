@@ -380,6 +380,17 @@ class ControlRequest(BaseModel):
     value: float | None = None
 
 
+class SessionRequest(BaseModel):
+    speed: float | None = 20.0  # None = max
+    paused: bool = False
+
+
+class SessionOut(BaseModel):
+    match_id: int | None
+    status: ReplayStatus | None
+    can_start: bool
+
+
 class ControlResult(BaseModel):
     ok: bool
     action: str

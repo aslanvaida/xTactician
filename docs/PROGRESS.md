@@ -513,3 +513,33 @@ linger.
   - system metrics carry freshness, and chaos 429 gives a degraded answer in under 3 s
 - `test_stream`: **real 20x and max-speed runs through Redpanda give identical
   fingerprints.**
+
+## M9 / F2: Shell, tokens, themes, lobby, scoreboard, replay controls (done)
+
+- **Backend**
+  - `session.py`: `ReplaySession`, `build_session` and `SessionManager` (one replay at a
+    time, training matches refused).
+  - `POST /api/matches/{id}/session` and `GET /api/session`. The lobby starts replays.
+  - `demo.py` now serves the lobby. `--match-id` autostarts a match, and
+    `--exit-when-done` keeps the measured headless run.
+- **Frontend**
+  - The typed client (`api/client.ts`, `api/types.ts` aliases over the generated
+    schema).
+  - Pure reducers and selectors (`state/reducers.ts`): tick, history extension, alert
+    dedupe, cooldown, reset and seek truncation, and the leakage-guard selectors.
+  - `MatchStore`: one EventSource, backoff reconnect, rAF batching that drops
+    intermediate ticks, and history refetch after a seek or reconnect, or when windows
+    are skipped at high speed.
+  - The hash router, and a theme store (dark by default, light available).
+  - `AppShell`, with StatsBomb attribution in the footer.
+  - `Lobby`: grouped dev, test and train fixtures with no scores. Training matches are
+    disabled with the ADR-008 note. A perspective and speed dialog, and the about panel.
+  - `Scoreboard`: display minute, score, period, a pulsing state-version chip that
+    explains the bump, the SSE connection state and the LLM badge.
+  - `ReplayControls`: play/pause, 1x/5x/20x/50x/max, a match-clock scrubber and a
+    "rebuilding from kick-off" state.
+- **Verified in the browser** against `make demo`: the lobby leads to the dialog, which
+  starts a replay. The scoreboard ticks at 20x. Seeking from 15' back to 5:00 rolls the
+  clock back and play resumes. No console errors.
+- **Tests**: 18 Vitest tests (formatters, reducers, cooldown, reset, seek truncation,
+  leakage guard). svelte-check, tsc and ESLint are clean.

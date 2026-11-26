@@ -601,3 +601,20 @@ linger.
   10′, 15′, 17′ and 22′ with strips. "0.235 xT conceded in 12–22′ vs baseline
   0.020 ± 0.036 (n = 173 segments, 19 earlier matches)". A citation opened the drawer,
   which resolved the game-state row v3 (card) as of match_second 1746.
+
+## M9 / F5: Scouting view (done)
+
+- `ScoutingView` is locked to the replayed match's date. An amber boundary banner shows
+  the server's own note ("Showing 19 matches before 2 Jan 2016; nothing on or after this
+  date") and says later dates are clamped on the server.
+- **Season to date**: record, goals, pooled PPDA, xT conceded per match, the defensive
+  action height proxy and pressures per 90. Recent results (earlier matches only).
+- **Flank baselines**: per-channel histograms of the detector's own segment values,
+  stated as "exactly the distributions the flank detector compares against", with the
+  mean and the 4.5 SD threshold marked.
+- **Bench cards**: season-to-date rows for this team's unused substitutes, so
+  substitution suggestions can be checked.
+- **Narrative search**: bge-embedded summaries with cosine similarity, plus the
+  server's note that Phase 1 ranking is weak and a reranker comes in Phase 2.
+- **Verified in the browser** for West Ham: 19 prior matches, 5 distributions, 6 recent
+  results and 6 bench players.

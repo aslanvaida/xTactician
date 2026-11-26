@@ -5,6 +5,7 @@
   import Scoreboard from "./Scoreboard.svelte";
   import LiveView from "./LiveView.svelte";
   import EvidenceDrawer from "../answer/EvidenceDrawer.svelte";
+  import ScoutingView from "../scouting/ScoutingView.svelte";
 
   let { matchId }: { matchId: number } = $props();
   // MatchView is keyed on matchId in App.svelte, so the first value is the only one.
@@ -43,7 +44,7 @@
   {#if router.route.tab === "live"}
     <LiveView {store} {perspective} />
   {:else if router.route.tab === "scouting"}
-    <p class="muted">Scouting view: see F5.</p>
+    <ScoutingView {store} {perspective} />
   {:else}
     <p class="muted">Under the hood: see F6.</p>
   {/if}

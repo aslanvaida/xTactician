@@ -618,3 +618,34 @@ linger.
   server's note that Phase 1 ranking is weak and a reranker comes in Phase 2.
 - **Verified in the browser** for West Ham: 19 prior matches, 5 distributions, 6 recent
   results and 6 bench players.
+
+## M9 / F6: Under the hood (done)
+
+- **Freshness**: two histograms against the 2 s target.
+  - Event → Redis (backend, the consumer's pub/sub samples), with events/s and the
+    note that freshness at max speed mostly measures consumer lag.
+  - Event → this browser (UI receive latency from each tick's `last_event.producer_ts`),
+    labelled separately because it includes the 1 s tick interval.
+  - Also detector-to-SSE delivery P50/P95 against the 5 s target, the DLQ count and the
+    semantic cache status ("not built yet (Phase 2)").
+- **Trace waterfall** for any alert (from `record.trace_id` and `/api/traces`): nested
+  spans with offsets and durations, key attributes on hover, and a Langfuse link when
+  configured. The **pipeline map** lights each stage whose span is in the trace.
+- **Verifier outcomes**: counts and a recent log. Fallbacks show what they replaced.
+- **Determinism**: "Re-run to here at max speed" pauses, fingerprints the live hot
+  store, seeks to the same match second (republishing every event through Redpanda at
+  max speed), waits for the consumer's reset and rebuild, fingerprints again, and shows
+  ✓ or ✗ side by side. "Recompute in-process" folds the same events in-process.
+  - I found and fixed a race: the first version could compare before the consumer had
+    actually wiped the store. It now waits for the SSE reset (a new epoch) and then for
+    the clock.
+- **Chaos panel** (only when `XT_DEV_CHAOS=1`): inject a 429, 504 or timeout on the next
+  LLM call, then ask, and see the degraded answer with its latency against 3 s.
+- **xT model card**: a heatmap of the fitted 12 × 8 grid, with version, content hash,
+  training weeks and match count.
+- **Verified live** (20x, chaos on):
+  - backend freshness 62 / 112 ms
+  - the alert trace shows 9 spans, and all 9 pipeline stages light up
+  - the determinism re-run wiped and rebuilt in 394 ms with **identical** SHA-256 at
+    the 1260 s boundary (32 windows)
+  - chaos 429 gave a template fallback in 58 ms, and a timeout gave one in 2,079 ms

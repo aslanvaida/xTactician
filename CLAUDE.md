@@ -2,8 +2,9 @@
 
 A point-in-time streaming RAG assistant replaying StatsBomb EPL 2015/16 matches. The full
 brief is in the first session. Data facts are in `docs/DATA_NOTES.md`, decisions in
-`docs/DECISIONS.md` and status in `docs/PROGRESS.md`. Phase 1 runs milestones M0–M8,
-committing once per milestone. Stop after M8.
+`docs/DECISIONS.md` and status in `docs/PROGRESS.md`. Phase 1 (M0–M8) is done. M9 is
+the showcase frontend (milestones F0–F8, `docs/FRONTEND_PLAN.md`), committing once per
+milestone.
 
 ## Non-negotiable invariants (each must be enforced by tests)
 
@@ -100,6 +101,27 @@ committing once per milestone. Stop after M8.
 - LLM spans carry Langfuse generation attributes (`langfuse.observation.*`, ADR-016).
   Traces always go to `logs/traces/*.jsonl`, and to Langfuse over OTLP when
   `XT_LANGFUSE_*` keys are set.
+
+## Frontend (M9; plan in docs/FRONTEND_PLAN.md, contract in docs/FRONTEND_API.md)
+
+1. **No future leakage in the UI.** The match picker shows fixture, date and matchday,
+   never a score or result. No view renders an event, metric, score or cold row later
+   than the replay position. Every endpoint enforces this on the server, with a leakage
+   test.
+2. **No invented data.** Every number on screen comes from an API response. No
+   placeholder figures or sample text ship. Empty states say what is missing.
+3. **Label approximations.** "Defensive action height (proxy)" and "Action-rate decay
+   (proxy)". A persistent "LLM: deterministic fake" badge (or the model name when a real
+   model is used). `degraded` answers are marked as a template fallback.
+4. **Citations are clickable** and resolve through `/api/evidence/{id}`, with the
+   verifier status shown next to them.
+5. **No crests, logos or kits.** Team names as text, with Team A / Team B tokens.
+6. **StatsBomb attribution** in the footer and the about panel.
+7. **Training matches (weeks 1–19)** are disabled in the picker with the ADR-008 tooltip.
+   `--allow-train` is never exposed in the UI.
+8. New endpoints are read-only on the hot store (only the consumer writes it). Answers
+   are shown only after verification, never as streamed tokens. Wall-clock latency data
+   travels over pub/sub and lives in memory, never in Redis keys.
 
 ## Commands
 

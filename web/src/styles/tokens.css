@@ -1,0 +1,84 @@
+/* Design tokens: "chalkboard broadcast" (docs/FRONTEND_DESIGN.md). Dark is the default. */
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0c1310;
+  --surface: #111a16;
+  --surface-2: #16211c;
+  --chalk: #e6e9e1;
+  --chalk-2: #a9b2a8;
+  --chalk-3: #8a948a;
+  --line: rgba(230, 233, 225, 0.16);
+  --line-strong: rgba(230, 233, 225, 0.42);
+  --amber: #f2a93b;
+  --amber-wash: rgba(242, 169, 59, 0.14);
+  --team-a: #6fb1df;
+  --team-b: #cf8fbb;
+  --ok: #7cc79b;
+  --warn: #e3cd6a;
+  --crit: #e7776e;
+  --seq-0: #18302a;
+  --seq-1: #2f5d4f;
+  --seq-2: #4f8a72;
+  --seq-3: #86b89a;
+  --seq-4: #c6e0c9;
+  --seq-5: #f0f5ea;
+  --pitch: #0f1a15;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f3f1ea;
+  --surface: #fbfaf6;
+  --surface-2: #ecebe3;
+  --chalk: #18211c;
+  --chalk-2: #4b564f;
+  --chalk-3: #5f6a63;
+  --line: rgba(24, 33, 28, 0.16);
+  --line-strong: rgba(24, 33, 28, 0.42);
+  --amber: #a85d06;
+  --amber-wash: rgba(168, 93, 6, 0.12);
+  --team-a: #1f6fa8;
+  --team-b: #9a3f7c;
+  --ok: #1f7a43;
+  --warn: #7a6000;
+  --crit: #b3261e;
+  --seq-0: #f4f6ef;
+  --seq-1: #d3e4d6;
+  --seq-2: #9cc6aa;
+  --seq-3: #5f9c7b;
+  --seq-4: #2f6b52;
+  --seq-5: #123d2e;
+  --pitch: #eef1e8;
+}
+
+:root {
+  --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --font-body: "Source Sans 3", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --fs-xs: 12px;
+  --fs-sm: 13px;
+  --fs-md: 14px;
+  --fs-lg: 16px;
+  --fs-xl: 20px;
+  --fs-2xl: 28px;
+  --fs-clock: 40px;
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 40px;
+  --s8: 48px;
+  --r: 4px;
+  --t-fast: 120ms;
+  --t: 220ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --t-fast: 0ms;
+    --t: 0ms;
+  }
+}

@@ -8,3 +8,7 @@ data/raw/
 artifacts/*.tmp
 .DS_Store
 logs/
+web/node_modules/
+web/test-results/
+web/playwright-report/
+build/

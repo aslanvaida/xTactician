@@ -37,7 +37,7 @@ from xtactician.observability.tracing import context_from_carrier, current_carri
 from xtactician.retrieval.tools import plan_for_question
 from xtactician.services import MatchServices, build_match_services, make_embedder, make_llm
 
-WEB_DIR = Path(__file__).resolve().parents[3] / "web"
+WEB_DIR = Path(__file__).resolve().parents[3] / "web" / "dist"  # built UI, committed (ADR-017)
 
 
 class AskRequest(BaseModel):

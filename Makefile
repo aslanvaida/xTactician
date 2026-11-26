@@ -1,5 +1,19 @@
 .PHONY: help install up down ps data explore list-matches fit-xt replay consume cold-store demo demo-check up-observability lint format typecheck test test-integration check
 
+.PHONY: web web-types test-web
+
+web:  ## rebuild the committed UI bundle in web/dist (needs Node >= 20)
+	cd web && npm ci --no-audit --no-fund && npm run build
+
+web-types:  ## regenerate web/src/lib/api/schema.d.ts from the FastAPI OpenAPI schema
+	uv run python scripts/export_openapi.py build/openapi.json
+	cd web && npm run types
+
+test-web:  ## svelte-check, tsc, eslint, vitest, and drift checks for types and dist
+	uv run python scripts/export_openapi.py build/openapi.json
+	cd web && npx openapi-typescript ../build/openapi.json -o ../build/schema.check.d.ts && diff -q src/lib/api/schema.d.ts ../build/schema.check.d.ts
+	cd web && npm run check && npm run lint && npm test
+
 help:
 	@echo "install | up | down | data | explore | fit-xt | cold-store | demo | demo-check | up-observability | replay | consume | list-matches | lint | format | typecheck | test | test-integration | check"
 

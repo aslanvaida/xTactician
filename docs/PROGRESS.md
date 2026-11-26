@@ -431,3 +431,40 @@ linger.
   `claude-haiku-5-5`.
 - Verifier limitations (ADR-015). Alert precision with weak labels. Pass-network
   centrality (ADR-010). Robust detector statistics (ADR-014).
+
+## M9 / F0: Contract, design, ADR-017, scaffold (done)
+
+- `docs/FRONTEND_API.md` (committed on its own in 051859d) documents:
+  - every M8 endpoint, SSE event and payload, as built
+  - the replay state machine
+  - the additions planned for F1 (B1–B13)
+  - how SSE payloads get typed
+- `docs/FRONTEND_PLAN.md` is the M9 brief updated against the M8 code. Its "changes from
+  the brief" table covers six points:
+  - **Answers are not token-streamed.** They are verified first (invariant 3).
+  - **Freshness samples go over pub/sub, not into Redis keys.** CLAUDE.md forbids
+    wall-clock values in Redis.
+  - **The determinism "re-run" is an isolated max-speed fold**, compared with the live
+    fingerprint.
+  - **A new SSE `reset` event.**
+  - **`recent_events` in the tick.**
+  - **`display_minute` and replay `status`.**
+- `docs/FRONTEND_DESIGN.md` covers the tokens for both themes, the type scale (Barlow
+  Condensed, Source Sans 3 and JetBrains Mono, all OFL), the layout grid, ASCII
+  wireframes, the component list, motion and accessibility.
+- ADR-017: the build step (Vite 8.3.8, Svelte 5.57.3, TypeScript 5.9.3 strict). The
+  built `web/dist` is committed so `make demo` needs no Node.
+  - TypeScript is held at 5.x because `openapi-typescript` 7.13 requires ^5 and
+    typescript-eslint requires <6.1.
+- CLAUDE.md gains a "Frontend" section with the brief's rules plus rule 8 (read-only
+  endpoints, verified answers only, no wall-clock values in Redis).
+- `web/` scaffold:
+  - pinned dependencies, strict `tsconfig`, ESLint (typescript-eslint and svelte)
+  - Vitest on jsdom, a Vite dev proxy to :8000
+  - self-hosted fonts (latin and latin-ext subsets only, 556 KB `dist`)
+  - tokens and base CSS
+  - `format.ts` with 10 unit tests
+- FastAPI serves `web/dist` at `/`.
+- `make web`, `make web-types` (`scripts/export_openapi.py` then `openapi-typescript`
+  into `src/lib/api/schema.d.ts`) and `make test-web` (type drift check, svelte-check,
+  tsc, ESLint, Vitest).

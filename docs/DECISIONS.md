@@ -345,3 +345,29 @@ rather than stubbed.
   adds an internal SSE client, waits for the match to finish and writes
   `docs/results/demo-{match}-{speed}.json`. The LLM is `anthropic` when
   `ANTHROPIC_API_KEY` is set, and `FakeLLMClient` otherwise.
+
+## ADR-017: The showcase frontend uses a build step (Vite, Svelte 5, strict TypeScript); `web/dist` is committed (M9)
+
+- **Context.** Phase 1 shipped a no-build static dashboard. The M9 showcase needs
+  reusable components (the pitch, distribution strips, the evidence drawer, the trace
+  waterfall), API models typed from the OpenAPI schema, and rendering logic that can be
+  tested (reducers, formatters, the leakage guard). Hand-written DOM code doesn't scale
+  to that and can't be type-checked against the backend.
+- **Decision.** Vite with Svelte 5 (runes) and TypeScript in strict mode, in `web/`.
+  - d3 is used only for scales, shapes and array helpers (`d3-scale`, `d3-shape`,
+    `d3-array`). All SVG is drawn by hand.
+  - Fonts are self-hosted through `@fontsource`: Barlow Condensed, Source Sans 3 and
+    JetBrains Mono, all under the SIL OFL. There are no CDN calls, so the demo works
+    offline.
+  - Types come from `openapi-typescript` and are generated into
+    `web/src/lib/api/schema.d.ts` by `make web-types`. `make test-web` fails on drift.
+  - Tests use Vitest for unit tests and Playwright for e2e and screenshots.
+  - Versions are pinned exactly in `package.json` and `package-lock.json`, using
+    releases at least about 2 weeks old at the time of writing.
+- **`make demo` without Node.** The built `web/dist/` is **committed**. FastAPI serves
+  it at `/`, so someone with only Python and Docker gets the UI. `make web` rebuilds it
+  (`npm ci && npm run build`). A Docker build stage was rejected: the demo runs outside
+  Docker and a second image adds a step for no gain. Committing a small, deterministic
+  build output is simpler. The CI web job checks that `web/dist` matches a fresh build.
+- **Consequence.** Contributors who change the UI need Node 20 or later, and runtime
+  users don't. The old `web/index.html`, `app.js` and `style.css` are replaced.

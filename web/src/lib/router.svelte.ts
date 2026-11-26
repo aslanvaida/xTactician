@@ -6,6 +6,7 @@ export interface Route {
   matchId?: number;
   team?: number;
   tab: Tab;
+  trace?: string;
 }
 
 export function parse(hash: string): Route {
@@ -16,7 +17,7 @@ export function parse(hash: string): Route {
   const tab: Tab = tabParam === "scouting" || tabParam === "hood" ? tabParam : "live";
   if (!m || !m[1]) return { view: "lobby", tab };
   const team = params.get("team");
-  return { view: "match", matchId: Number(m[1]), team: team ? Number(team) : undefined, tab };
+  return { view: "match", matchId: Number(m[1]), team: team ? Number(team) : undefined, tab, trace: params.get("trace") ?? undefined };
 }
 
 export function href(r: Partial<Route> & { view: Route["view"] }): string {
@@ -24,6 +25,7 @@ export function href(r: Partial<Route> & { view: Route["view"] }): string {
   const p = new URLSearchParams();
   if (r.team) p.set("team", String(r.team));
   if (r.tab && r.tab !== "live") p.set("tab", r.tab);
+  if (r.trace) p.set("trace", r.trace);
   const qs = p.toString();
   return `#/match/${r.matchId}${qs ? `?${qs}` : ""}`;
 }

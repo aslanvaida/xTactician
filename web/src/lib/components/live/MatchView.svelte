@@ -4,6 +4,7 @@
   import { router, type Tab } from "../../router.svelte";
   import Scoreboard from "./Scoreboard.svelte";
   import LiveView from "./LiveView.svelte";
+  import EvidenceDrawer from "../answer/EvidenceDrawer.svelte";
 
   let { matchId }: { matchId: number } = $props();
   // MatchView is keyed on matchId in App.svelte, so the first value is the only one.
@@ -46,6 +47,7 @@
   {:else}
     <p class="muted">Under the hood: see F6.</p>
   {/if}
+  <EvidenceDrawer {store} />
 </div>
 
 <style>

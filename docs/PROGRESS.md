@@ -568,3 +568,36 @@ linger.
 - **Verified** at 1440 × 900 in the browser during a live 20x replay. I fixed oversized
   and clipped lane labels, the pitch height and a small-multiple wrap.
 - **Tests**: 23 Vitest tests.
+
+## M9 / F4: Alerts, ask, evidence drawer, squad, summaries (done)
+
+- **AlertFeed**: each card has the detector, the minute, and a perspective-aware
+  headline ("Our left flank: overload risk" or "Liverpool's right flank overloaded").
+  - **EvidenceStrip**: the detector's own baseline segments from the as-of cold store,
+    drawn as a rug with mean ± 1 and 2 SD bands and the current value and z marked,
+    plus the numbers in text.
+  - **AnswerCard** fields: observation with footnote markers, precedent, adjustment,
+    a substitution with its legality note, confidence, `insufficient_evidence`, and the
+    degraded or fallback marking.
+  - A verifier chip, a trace link (into Under the hood) and the remaining cooldown.
+  - Cards slide in and get a 1.2 s amber wash. Both are off under reduced motion.
+- **Citations**: footnote-numbered rows (store, window, metric) with the verifier chip.
+  Each opens the **EvidenceDrawer**, which resolves through `/api/evidence`: store,
+  keys, value, window or match, and the as-of it was valid at.
+  - Hot metric rows show where the value sits on its timeline (`MetricContext`).
+  - Cold rows link to the scouting view.
+  - The drawer traps focus, closes with Esc and returns focus to the opener.
+- **AskBox**: free text plus four perspective-aware suggestion chips.
+  - A pending state with an elapsed timer. Answers arrive whole, because they are
+    verified first; the UI says so.
+  - `insufficient_evidence` is a first-class state, not an error.
+- **SquadPanel**: on-pitch players with minutes, an "Action-rate decay (proxy)" bar
+  (labelled "not enough data" until 45′) and cards. Also the bench (real lineup,
+  stated), used and sent-off players, and subs remaining of 3. Refreshes on state
+  changes and every 3 match-minutes.
+- **SummariesTicker**: the 5-minute template summaries, each with source-row chips
+  that open the drawer.
+- **Verified live** in the browser (20x replay, West Ham v Liverpool): alerts at
+  10′, 15′, 17′ and 22′ with strips. "0.235 xT conceded in 12–22′ vs baseline
+  0.020 ± 0.036 (n = 173 segments, 19 earlier matches)". A citation opened the drawer,
+  which resolved the game-state row v3 (card) as of match_second 1746.

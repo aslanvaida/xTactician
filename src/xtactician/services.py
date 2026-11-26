@@ -11,6 +11,7 @@ from xtactician.config import Settings
 from xtactician.data.match_context import find_match, load_context
 from xtactician.embeddings import BgeEmbedder, Embedder, HashEmbedder
 from xtactician.features.context import MatchContext
+from xtactician.generation.chaos import ChaosLLMClient
 from xtactician.generation.llm import AnthropicClient, FakeLLMClient, LLMClient
 from xtactician.generation.orchestrator import Generator
 from xtactician.retrieval.tools import ToolEnv
@@ -19,9 +20,12 @@ from xtactician.stores.hot import HotReader, redis_client
 
 
 def make_llm(s: Settings) -> LLMClient:
-    if s.llm_provider == "fake":
-        return FakeLLMClient()
-    return AnthropicClient(s.llm_model, effort=s.llm_effort)
+    inner: LLMClient = (
+        FakeLLMClient()
+        if s.llm_provider == "fake"
+        else AnthropicClient(s.llm_model, effort=s.llm_effort)
+    )
+    return ChaosLLMClient(inner) if s.dev_chaos else inner
 
 
 def make_embedder(s: Settings) -> Embedder:

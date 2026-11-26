@@ -112,6 +112,8 @@ class Settings(BaseSettings):
     langfuse_host: str = "http://localhost:3000"
     langfuse_public_key: str = ""
     langfuse_secret_key: str = ""
+    langfuse_project_id: str = "xtactician-dev"
+    dev_chaos: bool = False  # XT_DEV_CHAOS=1 enables POST /api/dev/chaos/llm
 
 
 @lru_cache(maxsize=1)

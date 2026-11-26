@@ -108,6 +108,7 @@ class ChannelBaseline(BaseModel, frozen=True):
     mean: float | None
     sd: float | None  # sample SD; None with fewer than 2 segments
     latest_match_date: date | None
+    values: tuple[float, ...] = ()  # the segment values themselves (sorted): the exact distribution
 
 
 class PlayerSeasonToDate(BaseModel, frozen=True):
@@ -321,6 +322,7 @@ class ColdStore:
             channel=channel,
             metric=metric,
             as_of_date=cut,
+            values=tuple(sorted(float(r["v"]) for r in rows)),
             n_segments=len(rows),
             n_matches=len({r["match_id"] for r in rows}),
             mean=mean,
@@ -472,6 +474,68 @@ class ColdStore:
             )
             for m in self._rows(stmt)
         ]
+
+    # --- single-row lookups (citation resolution) ---------------------------------------------
+
+    def team_match_row(self, match_id: int, team_id: int, *, as_of: AsOf) -> TeamMatchRow | None:
+        t = team_match_stats
+        rows = self._rows(
+            select(t).where(
+                t.c.match_id == match_id,
+                t.c.team_id == team_id,
+                t.c.match_date < self._cutoff(as_of),
+            )
+        )
+        return _team_row(rows[0]) if rows else None
+
+    def substitution_row(
+        self, match_id: int, team_id: int, seq: int, *, as_of: AsOf
+    ) -> SubRow | None:
+        for r in self.team_substitutions(team_id, as_of=as_of, limit=10_000):
+            if r.match_id == match_id and r.seq == seq:
+                return r
+        return None
+
+    def card_row(self, match_id: int, event_id: str, *, as_of: AsOf) -> CardRow | None:
+        c = cards
+        rows = self._rows(
+            select(c).where(
+                c.c.match_id == match_id,
+                c.c.event_id == event_id,
+                c.c.match_date < self._cutoff(as_of),
+            )
+        )
+        if not rows:
+            return None
+        m = rows[0]
+        return CardRow(
+            row_id=f"card:{m['match_id']}:{m['event_id']}",
+            match_id=m["match_id"],
+            match_date=m["match_date"],
+            team_id=m["team_id"],
+            player_id=m["player_id"],
+            minute=m["minute"],
+            match_second=m["match_second"],
+            card=m["card"],
+        )
+
+    def narrative(self, narrative_id: str, *, as_of: AsOf) -> NarrativeHit | None:
+        n = narrative_summaries
+        rows = self._rows(
+            select(n).where(n.c.id == narrative_id, n.c.match_date < self._cutoff(as_of))
+        )
+        if not rows:
+            return None
+        m = rows[0]
+        return NarrativeHit(
+            id=m["id"],
+            match_id=m["match_id"],
+            team_id=m["team_id"],
+            match_date=m["match_date"],
+            text=m["text"],
+            source_row_ids=tuple(m["source_row_ids"]),
+            distance=0.0,
+        )
 
     def player_names(self, *, as_of: AsOf) -> frozenset[str]:
         """Every player name seen in earlier lineups (lets the verifier spot real names

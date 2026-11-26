@@ -126,3 +126,26 @@ comes from the controller (`ReplayController.status`).
 - `make web-types` exports the schema and runs `openapi-typescript` into
   `web/src/lib/api/schema.d.ts`. `make test-web` fails if the generated file differs
   from the committed one.
+
+## D. Amendments after F1 (as built)
+
+- **`POST /control` seek value is now match seconds** (it was minutes in M8). The UI
+  scrubber works in match seconds. `ControlResult` also returns `status`.
+- **B5:** the per-alert trace endpoint was not needed. The worker and `/ask` store
+  `record.trace_id` with every answer, and `GET /api/traces/{trace_id}` reads it.
+  Prompt inputs (`langfuse.observation.input`) are stripped from trace responses.
+- **B11:** `last_event` comes from the consumer's per-batch pub/sub message on
+  `xtgen:{id}:freshness`, held in API memory by `FreshnessMonitor`. Nothing is written
+  to Redis keys (CLAUDE.md frontend rule 8). `replay.speed` is `null` for max.
+  `replay.duration` is the match length.
+- **B8:** fingerprints are defined at the **newest window boundary** only. Eviction
+  keeps exactly the windows ending in `[newest − 900, newest]`, so older boundaries
+  can't be compared from live state. `POST /fingerprint/recompute {at}` uses a fresh
+  in-process fold and compares at that same boundary. The canonical content is: those
+  windows' rows, alerts ≤ B, summaries ending ≤ B, and state-log entries < B.
+- **B12** `/squad` and **B13** `/summaries` exist as planned. `/api/metrics` (M8) was
+  replaced by `/api/system/metrics?match_id=`.
+- `/api/evidence/{id}?match_id=` resolves hot rows through the in-process fold up to the
+  clock, so rows already evicted from Redis still resolve, and rows after the clock
+  return `available: false`. Cold ids (`tms:`, `sub:`, `card:`, `narr:`, `std:`,
+  `subs:`) resolve with `as_of` set to the replayed match's date.

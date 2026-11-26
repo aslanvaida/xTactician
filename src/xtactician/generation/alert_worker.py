@@ -95,6 +95,11 @@ class AlertWorker:
                 sp.set_attributes(
                     {"xt.tool_calls": json.dumps(ctx.tool_calls), "xt.facts": len(ctx.facts)}
                 )
+            trace_id = (
+                format(span.get_span_context().trace_id, "032x")
+                if span.get_span_context().is_valid
+                else None
+            )
             state = s.env.hot.state(self.match_id, as_of_second=alert.match_second)
             outcome = s.generator.run(
                 "alert", "Explain this alert and what the facts suggest.", ctx, s.match, state
@@ -103,7 +108,7 @@ class AlertWorker:
                 "type": "alert",
                 "alert": json.loads(alert.model_dump_json()),
                 "answer": json.loads(outcome.answer.model_dump_json()),
-                "record": record_json(outcome),
+                "record": {**record_json(outcome), "trace_id": trace_id},
             }
             s.redis.hset(answers_key(self.match_id), alert.id, json.dumps(payload))
             with tracer().start_as_current_span("alert.publish"):

@@ -15,6 +15,7 @@ import pytest
 from confluent_kafka import Consumer, TopicPartition
 from tests.helpers.stream import TEST_DETECTORS, make_processor, replay, stamped
 
+from xtactician.api.runtime import live_fingerprint
 from xtactician.config import Settings, get_settings
 from xtactician.data.match_context import load_context
 from xtactician.replay.controller import MAX_SPEED, Publisher, ReplayController
@@ -56,13 +57,21 @@ def snapshot_diff(a: dict[str, Any], b: dict[str, Any]) -> str:
 
 @pytest.fixture(scope="module")
 def ten_minutes_max(settings: Settings) -> dict[str, Any]:
-    return replay(settings, MATCH, MAX_SPEED, until_second=TEN_MIN).snapshot
+    snap = replay(settings, MATCH, MAX_SPEED, until_second=TEN_MIN).snapshot
+    MAX_FINGERPRINT["fp"] = live_fingerprint(redis_client(settings.redis_url), MATCH)
+    return snap
+
+
+MAX_FINGERPRINT: dict[str, Any] = {}
 
 
 def test_20x_and_max_speed_snapshots_identical(
     settings: Settings, ten_minutes_max: dict[str, Any]
 ) -> None:
     run20 = replay(settings, MATCH, 20.0, until_second=TEN_MIN)
+    fp20 = live_fingerprint(redis_client(settings.redis_url), MATCH)
+    fpmax = MAX_FINGERPRINT["fp"]
+    assert fp20.available and fp20.sha256 == fpmax.sha256 and fp20.at_boundary == fpmax.at_boundary
     assert run20.stats.ended and run20.stats.dlq == 0, run20.stats.summary()
     assert run20.snapshot == ten_minutes_max, snapshot_diff(run20.snapshot, ten_minutes_max)
     alerts = ten_minutes_max[HotKeys(MATCH).alerts]

@@ -145,14 +145,32 @@ def main(argv: list[str] | None = None) -> None:
         time.sleep(0.5)
 
     stats: dict[str, RunStats] = {}
+    interactive = not args.exit_when_done
+    ctl.keep_alive = interactive  # after full time, keep the replay alive so the UI can seek back
     ct = threading.Thread(
-        target=lambda: stats.setdefault("s", consumer.run(idle_timeout_s=120)), daemon=True
+        target=lambda: stats.setdefault(
+            "s",
+            consumer.run(stop_on_end=not interactive, idle_timeout_s=10**9 if interactive else 120),
+        ),
+        daemon=True,
     )
     ct.start()
     ready = threading.Event()
     threading.Thread(target=worker.run, args=(ready,), daemon=True).start()
     ready.wait(10)
     t0 = time.monotonic()
+    if interactive:
+        threading.Thread(target=ctl.run, daemon=True, name="replay").start()
+        print("replay running; the dashboard controls pause/seek/speed. Ctrl-C to stop.")
+        try:
+            while True:
+                time.sleep(1)
+        except KeyboardInterrupt:
+            ctl.stop()
+            consumer.stop()
+            worker.stop()
+            provider.shutdown()
+            return
     ctl.run()
     ct.join()
     wall = time.monotonic() - t0

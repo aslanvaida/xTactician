@@ -27,7 +27,7 @@ from xtactician.observability.tracing import (
     tracer,
 )
 from xtactician.replay.messages import DecodeError, EventMessage, Headers, decode
-from xtactician.stores.hot import HotStore, publish_alert, publish_reset
+from xtactician.stores.hot import HotStore, freshness_channel, publish_alert, publish_reset
 from xtactician.stream.processor import StreamOutput, StreamProcessor
 
 
@@ -147,6 +147,22 @@ class MatchConsumer:
                     }
                     log.write(json.dumps(rec) + "\n")
             stats.events += len(events)
+            if events:  # freshness samples for the UI: pub/sub only, never stored in Redis
+                last_ev, last_idx = events[-1]
+                sample = {
+                    "samples": [
+                        round((write_ts - e.producer_ts) / 1e6, 2) for e, _ in events[-300:]
+                    ],
+                    "last_event": {
+                        "index": last_idx,
+                        "match_second": last_ev.match_second,
+                        "producer_ts_ns": last_ev.producer_ts,
+                        "written_ts_ns": write_ts,
+                    },
+                    "events_total": stats.events,
+                    "dlq": stats.dlq,
+                }
+                self.store.r.publish(freshness_channel(self.match_id), json.dumps(sample))  # pyright: ignore[reportUnknownMemberType]
             for alert, carrier, fired_ns in fired:
                 with tracer().start_as_current_span(
                     "alert.persist", context=context_from_carrier(carrier)

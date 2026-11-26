@@ -78,10 +78,14 @@ class ReplayController:
         self._stopped = False
         self._seek_to: float | None = None
         self._epoch = 0
+        self._started = False
+        self._seeking = False
+        self._finished = False
         self._i = 0
         self._anchor_wall = 0.0
         self._anchor_ms = 0.0
         self.published = 0
+        self.keep_alive = False  # True in the demo: after full time, wait for seek/stop
 
     # --- controls ---------------------------------------------------------------------
     def pause(self) -> None:
@@ -116,6 +120,22 @@ class ReplayController:
     @property
     def epoch(self) -> int:
         return self._epoch
+
+    @property
+    def speed(self) -> float:
+        return self._speed
+
+    @property
+    def status(self) -> str:
+        """idle | playing | paused | seeking | finished (docs/FRONTEND_API.md state machine)."""
+        with self._cv:
+            if self._seeking or self._seek_to is not None:
+                return "seeking"
+            if self._finished:
+                return "finished"
+            if not self._started:
+                return "idle"
+            return "paused" if self._paused else "playing"
 
     @property
     def position(self) -> float:
@@ -154,6 +174,8 @@ class ReplayController:
         self._pub.publish(self._topic, key, value, headers)
 
     def _do_seek(self, target: float) -> None:
+        self._seeking = True
+        self._finished = False
         self._epoch += 1
         self._send_control("reset")
         stop = bisect.bisect_left(self._seconds, target)
@@ -161,10 +183,12 @@ class ReplayController:
             self._send_event(i)
         self._i = stop
         self._reanchor()
+        self._seeking = False
 
     def run(self) -> None:
         """Publish the whole match (blocking): ``reset`` (epoch 0), the events, then ``end``."""
         with self._cv:
+            self._started = True
             self._send_control("reset")
             self._reanchor()
         while True:
@@ -179,7 +203,15 @@ class ReplayController:
                     self._cv.wait(_TICK)
                     continue
                 if self._i >= len(self._events):
-                    break
+                    if self._finished:
+                        self._cv.wait(_TICK)  # stay alive so the dashboard can seek back
+                        continue
+                    self._send_control("end")
+                    self._pub.flush()
+                    self._finished = True
+                    if not self.keep_alive:
+                        break
+                    continue
                 if self._speed != MAX_SPEED:
                     due = (
                         self._anchor_wall + (self._seconds[self._i] - self._anchor_ms) / self._speed
@@ -190,7 +222,4 @@ class ReplayController:
                         continue
                 self._send_event(self._i)
                 self._i += 1
-        with self._cv:
-            if not self._stopped:
-                self._send_control("end")
         self._pub.flush()

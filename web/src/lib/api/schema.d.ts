@@ -4,6 +4,91 @@
  */
 
 export interface paths {
+    "/api/cold/player/{player_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cold Player */
+        get: operations["cold_player_api_cold_player__player_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cold/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cold Search */
+        get: operations["cold_search_api_cold_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cold/team/{team_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cold Team */
+        get: operations["cold_team_api_cold_team__team_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dev/chaos/llm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Chaos */
+        post: operations["chaos_api_dev_chaos_llm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/evidence/{citation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Evidence */
+        get: operations["evidence_api_evidence__citation_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -13,6 +98,23 @@ export interface paths {
         };
         /** Health */
         get: operations["health_api_health_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/matches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Matches */
+        get: operations["list_matches_api_matches_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -72,6 +174,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/matches/{match_id}/fingerprint": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Fingerprint */
+        get: operations["fingerprint_api_matches__match_id__fingerprint_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/matches/{match_id}/fingerprint/recompute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Fingerprint Recompute */
+        post: operations["fingerprint_recompute_api_matches__match_id__fingerprint_recompute_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/matches/{match_id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** History */
+        get: operations["history_api_matches__match_id__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/matches/{match_id}/snapshot": {
         parameters: {
             query?: never;
@@ -89,15 +242,83 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/metrics": {
+    "/api/matches/{match_id}/squad": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Metrics */
-        get: operations["metrics_api_metrics_get"];
+        /** Squad */
+        get: operations["squad_api_matches__match_id__squad_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/matches/{match_id}/summaries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Summaries */
+        get: operations["summaries_api_matches__match_id__summaries_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** System Metrics */
+        get: operations["system_metrics_api_system_metrics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/traces/{trace_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Trace */
+        get: operations["get_trace_api_traces__trace_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/xt/grid": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Xt Grid */
+        get: operations["xt_grid_api_xt_grid_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -110,12 +331,161 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Alert */
+        Alert: {
+            /** Channel */
+            channel: string | null;
+            /** Cooldown Until */
+            cooldown_until: number;
+            evidence: components["schemas"]["Evidence"];
+            /** Id */
+            id: string;
+            /** Match Id */
+            match_id: number;
+            /** Match Second */
+            match_second: number;
+            /** State Version */
+            state_version: number;
+            /** Team Id */
+            team_id: number;
+            /**
+             * Type
+             * @constant
+             */
+            type: "FLANK_OVERLOAD_RISK";
+        };
         /** AskRequest */
         AskRequest: {
             /** Question */
             question: string;
             /** Team Id */
             team_id?: number | null;
+        };
+        /** AttemptOut */
+        AttemptOut: {
+            /** Error */
+            error: string | null;
+            /** Input Tokens */
+            input_tokens: number;
+            /** Kind */
+            kind: string;
+            /** Latency Ms */
+            latency_ms: number;
+            /** Model */
+            model: string | null;
+            /** Output Tokens */
+            output_tokens: number;
+            /** Problems */
+            problems: string[];
+            /** Verified */
+            verified: boolean | null;
+        };
+        /** ChannelBaseline */
+        ChannelBaseline: {
+            /**
+             * As Of Date
+             * Format: date
+             */
+            as_of_date: string;
+            /** Channel */
+            channel: string;
+            /** Latest Match Date */
+            latest_match_date: string | null;
+            /** Mean */
+            mean: number | null;
+            /** Metric */
+            metric: string;
+            /** N Matches */
+            n_matches: number;
+            /** N Segments */
+            n_segments: number;
+            /** Sd */
+            sd: number | null;
+            /** Team Id */
+            team_id: number;
+            /**
+             * Values
+             * @default []
+             */
+            values: number[];
+        };
+        /** ChaosRequest */
+        ChaosRequest: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "429" | "504" | "timeout" | "off";
+        };
+        /** ChaosState */
+        ChaosState: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "429" | "504" | "timeout" | "off";
+        };
+        /** Citation */
+        Citation: {
+            /** Id */
+            id: string;
+            /** Match Date */
+            match_date: string | null;
+            /** Match Id */
+            match_id: number;
+            /** Match Minute */
+            match_minute: number | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "hot" | "cold";
+        };
+        /** ColdPlayer */
+        ColdPlayer: {
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            /** As Of Clamped */
+            as_of_clamped: boolean;
+            player: components["schemas"]["PlayerSeasonToDate"];
+        };
+        /** ColdSearch */
+        ColdSearch: {
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            /** As Of Clamped */
+            as_of_clamped: boolean;
+            /** Hits */
+            hits: components["schemas"]["SearchHit"][];
+            /** Note */
+            note: string;
+            /** Query */
+            query: string;
+        };
+        /** ColdTeam */
+        ColdTeam: {
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            /** As Of Clamped */
+            as_of_clamped: boolean;
+            /** Baselines */
+            baselines: components["schemas"]["ChannelBaseline"][];
+            /** Boundary Note */
+            boundary_note: string;
+            /** Recent */
+            recent: components["schemas"]["TeamMatchRow"][];
+            season: components["schemas"]["TeamSeasonToDate"];
+            /** Team Id */
+            team_id: number;
         };
         /** ControlRequest */
         ControlRequest: {
@@ -127,10 +497,780 @@ export interface components {
             /** Value */
             value?: number | null;
         };
+        /** ControlResult */
+        ControlResult: {
+            /** Action */
+            action: string;
+            /** Ok */
+            ok: boolean;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "idle" | "playing" | "paused" | "seeking" | "finished";
+        };
+        /** Evidence */
+        Evidence: {
+            /** Baseline Mean */
+            baseline_mean: number;
+            /** Baseline N Matches */
+            baseline_n_matches: number;
+            /** Baseline N Segments */
+            baseline_n_segments: number;
+            /** Baseline Sd */
+            baseline_sd: number;
+            /** Metric */
+            metric: string;
+            /** Source Row Ids */
+            source_row_ids: string[];
+            /** Value */
+            value: number;
+            /** Window End */
+            window_end: number;
+            /** Window Start */
+            window_start: number;
+            /** Z */
+            z: number;
+        };
+        /** EvidenceMatch */
+        EvidenceMatch: {
+            /** Match Date */
+            match_date: string | null;
+            /** Match Id */
+            match_id: number;
+        };
+        /** EvidenceOut */
+        EvidenceOut: {
+            /** As Of */
+            as_of: string;
+            /** Available */
+            available: boolean;
+            /**
+             * Details
+             * @default {}
+             */
+            details: {
+                [key: string]: unknown;
+            };
+            /** Id */
+            id: string;
+            /** Keys */
+            keys: {
+                [key: string]: string;
+            };
+            /** Kind */
+            kind: string;
+            /** Label */
+            label: string;
+            match?: components["schemas"]["EvidenceMatch"] | null;
+            /** Note */
+            note?: string | null;
+            /**
+             * Store
+             * @enum {string}
+             */
+            store: "hot" | "cold";
+            /** Text */
+            text?: string | null;
+            /** Value */
+            value?: number | null;
+            window?: components["schemas"]["EvidenceWindow"] | null;
+        };
+        /** EvidenceWindow */
+        EvidenceWindow: {
+            /** End */
+            end: number;
+            /** Size Min */
+            size_min: number;
+            /** Start */
+            start: number;
+        };
+        /** Fingerprint */
+        Fingerprint: {
+            /** At Boundary */
+            at_boundary: number;
+            /** Available */
+            available: boolean;
+            /** Elapsed Ms */
+            elapsed_ms?: number | null;
+            /** Match Id */
+            match_id: number;
+            /** N Windows */
+            n_windows: number;
+            /** Note */
+            note?: string | null;
+            /** Sha256 */
+            sha256: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "live" | "recomputed";
+        };
+        /** FingerprintRequest */
+        FingerprintRequest: {
+            /** At */
+            at: number;
+        };
+        /** GenerationRecordOut */
+        GenerationRecordOut: {
+            /** Attempts */
+            attempts: components["schemas"]["AttemptOut"][];
+            /** Context Tokens */
+            context_tokens: number;
+            /** Fact Refs */
+            fact_refs: string[];
+            /** Fallback Reason */
+            fallback_reason: string | null;
+            /** Kind */
+            kind: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "verified" | "repaired" | "fallback" | "insufficient";
+            /** Prompt Id */
+            prompt_id: string;
+            /** Tool Calls */
+            tool_calls: string[];
+            /** Total Ms */
+            total_ms: number;
+            /** Trace Id */
+            trace_id?: string | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** History */
+        History: {
+            /** Clamped */
+            clamped: boolean;
+            /** Match Id */
+            match_id: number;
+            /** Minutes */
+            minutes: components["schemas"]["HistoryMinute"][];
+            /** State Marks */
+            state_marks: components["schemas"]["StateMark"][];
+            /** Until */
+            until: number;
+            /** Window Min */
+            window_min: number;
+        };
+        /** HistoryMinute */
+        HistoryMinute: {
+            /** Minute */
+            minute: number;
+            /** Teams */
+            teams: {
+                [key: string]: components["schemas"]["HistoryTeamMinute"];
+            };
+            /** Window End */
+            window_end: number;
+            /** Window Id */
+            window_id: string;
+            /** Window Start */
+            window_start: number;
+        };
+        /** HistoryTeamMinute */
+        HistoryTeamMinute: {
+            /** Def Height M Proxy */
+            def_height_m_proxy: number | null;
+            /** Def Height N */
+            def_height_n: number | null;
+            /** Ppda */
+            ppda: number | null;
+            /** Ppda Def Actions */
+            ppda_def_actions: number | null;
+            /** Ppda Passes */
+            ppda_passes: number | null;
+            /** Pressures Per Min */
+            pressures_per_min: number | null;
+            /** Xt Conc By Channel */
+            xt_conc_by_channel: {
+                [key: string]: number | null;
+            };
+            /** Xt Conc Total */
+            xt_conc_total: number | null;
+            /** Xt Gen By Channel */
+            xt_gen_by_channel: {
+                [key: string]: number | null;
+            };
+            /** Xt Gen Total */
+            xt_gen_total: number | null;
+        };
+        /** LastEvent */
+        LastEvent: {
+            /** Index */
+            index: number;
+            /** Match Second */
+            match_second: number;
+            /** Producer Ts Ns */
+            producer_ts_ns: number;
+            /** Written Ts Ns */
+            written_ts_ns: number;
+        };
+        /** LatencyStats */
+        LatencyStats: {
+            /**
+             * Histogram
+             * @default []
+             */
+            histogram: [
+                number,
+                number
+            ][];
+            /** N */
+            n: number;
+            /** P50 Ms */
+            p50_ms: number | null;
+            /** P95 Ms */
+            p95_ms: number | null;
+        };
+        /**
+         * MatchListItem
+         * @description Lobby row. Deliberately has no score or result fields (frontend rule 1).
+         */
+        MatchListItem: {
+            away_team: components["schemas"]["TeamRefOut"];
+            /** Disabled Reason */
+            disabled_reason?: string | null;
+            home_team: components["schemas"]["TeamRefOut"];
+            /**
+             * Match Date
+             * Format: date
+             */
+            match_date: string;
+            /** Match Id */
+            match_id: number;
+            /** Match Week */
+            match_week: number;
+            /** Selectable */
+            selectable: boolean;
+            /**
+             * Split
+             * @enum {string}
+             */
+            split: "train" | "dev" | "test";
+        };
+        /** OutcomeLogItem */
+        OutcomeLogItem: {
+            /** As Of Minute */
+            as_of_minute: number;
+            /** Degraded */
+            degraded: boolean;
+            /** Fallback Reason */
+            fallback_reason: string | null;
+            /** Kind */
+            kind: string;
+            /** Outcome */
+            outcome: string;
+            /** Ref */
+            ref: string;
+        };
+        /** PlayerSeasonToDate */
+        PlayerSeasonToDate: {
+            /** Actions Per 90 */
+            actions_per_90: number | null;
+            /**
+             * As Of Date
+             * Format: date
+             */
+            as_of_date: string;
+            /** Goals */
+            goals: number;
+            /** Latest Match Date */
+            latest_match_date: string | null;
+            /** Match Ids */
+            match_ids: number[];
+            /** Minutes */
+            minutes: number;
+            /** N Matches */
+            n_matches: number;
+            /** Player Id */
+            player_id: number;
+            /** Player Name */
+            player_name: string | null;
+            /** Sent Off */
+            sent_off: number;
+            /** Starts */
+            starts: number;
+            /** Xt Gen Per 90 */
+            xt_gen_per_90: number | null;
+            /** Yellow Cards */
+            yellow_cards: number;
+        };
+        /** RecentEvent */
+        RecentEvent: {
+            /** Index */
+            index: number;
+            /** Match Second */
+            match_second: number;
+            /** Minute */
+            minute: number;
+            /** Player */
+            player: string | null;
+            /** Team Id */
+            team_id: number;
+            /** Type */
+            type: string;
+            /** X */
+            x: number | null;
+            /** Y */
+            y: number | null;
+        };
+        /** ReplayView */
+        ReplayView: {
+            /** Duration */
+            duration: number;
+            /** Epoch */
+            epoch: number;
+            /** Position */
+            position: number;
+            /** Published */
+            published: number;
+            /** Speed */
+            speed: number | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "idle" | "playing" | "paused" | "seeking" | "finished";
+        };
+        /** SSEAlert */
+        SSEAlert: {
+            alert: components["schemas"]["Alert"];
+            answer: components["schemas"]["TacticalAnswer"];
+            record: components["schemas"]["GenerationRecordOut"];
+            /**
+             * Type
+             * @default alert
+             * @constant
+             */
+            type: "alert";
+        };
+        /** SSEAnswer */
+        SSEAnswer: {
+            answer: components["schemas"]["TacticalAnswer"];
+            /** Question */
+            question: string;
+            record: components["schemas"]["GenerationRecordOut"];
+            /**
+             * Type
+             * @default answer
+             * @constant
+             */
+            type: "answer";
+        };
+        /** SSEReset */
+        SSEReset: {
+            /** Epoch */
+            epoch: number;
+            /**
+             * Type
+             * @default reset
+             * @constant
+             */
+            type: "reset";
+        };
+        /**
+         * SSETick
+         * @description The 1 s ``tick`` event: a ``Snapshot`` without the alert history.
+         */
+        SSETick: {
+            /** Alerts */
+            alerts: components["schemas"]["SSEAlert"][];
+            /** Display Minute */
+            display_minute: string;
+            /** @default null */
+            last_event: components["schemas"]["LastEvent"] | null;
+            /** Llm */
+            llm: {
+                [key: string]: unknown;
+            };
+            /**
+             * Match Date
+             * Format: date
+             */
+            match_date: string;
+            /** Match Id */
+            match_id: number;
+            /** Match Second */
+            match_second: number;
+            /** Match Week */
+            match_week: number;
+            /** Minute */
+            minute: number;
+            /** Period */
+            period: number;
+            /**
+             * Recent Events
+             * @default []
+             */
+            recent_events: components["schemas"]["RecentEvent"][];
+            /** @default null */
+            replay: components["schemas"]["ReplayView"] | null;
+            /** Server Ts Ns */
+            server_ts_ns: number;
+            /** State Reason */
+            state_reason: string | null;
+            /** State Version */
+            state_version: number;
+            /** Teams */
+            teams: components["schemas"]["TeamView"][];
+            /** Title */
+            title: string;
+        };
+        /** SearchHit */
+        SearchHit: {
+            /** Distance */
+            distance: number;
+            /** Id */
+            id: string;
+            /**
+             * Match Date
+             * Format: date
+             */
+            match_date: string;
+            /** Match Id */
+            match_id: number;
+            /** Similarity */
+            similarity: number;
+            /** Source Row Ids */
+            source_row_ids: string[];
+            /** Team Id */
+            team_id: number;
+            /** Text */
+            text: string;
+        };
+        /** Snapshot */
+        Snapshot: {
+            /** Alerts */
+            alerts: components["schemas"]["SSEAlert"][];
+            /** Display Minute */
+            display_minute: string;
+            last_event?: components["schemas"]["LastEvent"] | null;
+            /** Llm */
+            llm: {
+                [key: string]: unknown;
+            };
+            /**
+             * Match Date
+             * Format: date
+             */
+            match_date: string;
+            /** Match Id */
+            match_id: number;
+            /** Match Second */
+            match_second: number;
+            /** Match Week */
+            match_week: number;
+            /** Minute */
+            minute: number;
+            /** Period */
+            period: number;
+            /**
+             * Recent Events
+             * @default []
+             */
+            recent_events: components["schemas"]["RecentEvent"][];
+            replay?: components["schemas"]["ReplayView"] | null;
+            /** Server Ts Ns */
+            server_ts_ns: number;
+            /** State Reason */
+            state_reason: string | null;
+            /** State Version */
+            state_version: number;
+            /** Teams */
+            teams: components["schemas"]["TeamView"][];
+            /** Title */
+            title: string;
+        };
+        /** SpanOut */
+        SpanOut: {
+            /** Attributes */
+            attributes: {
+                [key: string]: unknown;
+            };
+            /** Duration Ms */
+            duration_ms: number;
+            /** Name */
+            name: string;
+            /** Parent Id */
+            parent_id: string | null;
+            /** Span Id */
+            span_id: string;
+            /** Start Ns */
+            start_ns: number;
+        };
+        /** Squad */
+        Squad: {
+            /** Match Id */
+            match_id: number;
+            /** Match Second */
+            match_second: number;
+            /** State Version */
+            state_version: number;
+            /** Teams */
+            teams: components["schemas"]["SquadTeam"][];
+        };
+        /** SquadPlayer */
+        SquadPlayer: {
+            /** Actions 15 */
+            actions_15: number | null;
+            /** Fatigue Ratio */
+            fatigue_ratio: number | null;
+            /** Minutes Played */
+            minutes_played: number;
+            /** Name */
+            name: string;
+            /** Player Id */
+            player_id: number;
+            /** Sent Off */
+            sent_off: boolean;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "on_pitch" | "bench" | "subbed_off" | "sent_off";
+            /** Yellow Cards */
+            yellow_cards: number;
+        };
+        /** SquadTeam */
+        SquadTeam: {
+            /** Bench Is Approximate */
+            bench_is_approximate: boolean;
+            /** Name */
+            name: string;
+            /** Players */
+            players: components["schemas"]["SquadPlayer"][];
+            /** Subs Remaining */
+            subs_remaining: number;
+            /** Subs Used */
+            subs_used: number;
+            /** Team Id */
+            team_id: number;
+        };
+        /** StateMark */
+        StateMark: {
+            /** Match Second */
+            match_second: number;
+            /** Reason */
+            reason: string;
+            /** State Version */
+            state_version: number;
+        };
+        /** SubstitutionSuggestion */
+        SubstitutionSuggestion: {
+            /**
+             * Player Off
+             * @description Player on the pitch, name exactly as in the facts
+             */
+            player_off: string;
+            /**
+             * Player On
+             * @description Available substitute, name exactly as in the facts
+             */
+            player_on: string;
+            /**
+             * Team
+             * @description Team name exactly as written in the facts
+             */
+            team: string;
+        };
+        /** SummaryOut */
+        SummaryOut: {
+            /** Id */
+            id: string;
+            /** Source Row Ids */
+            source_row_ids: string[];
+            /** State Version */
+            state_version: number;
+            /** Text */
+            text: string;
+            /** Window End */
+            window_end: number;
+            /** Window Start */
+            window_start: number;
+        };
+        /** SystemMetrics */
+        SystemMetrics: {
+            /** Cache */
+            cache: string;
+            /** Chaos Enabled */
+            chaos_enabled: boolean;
+            delivery: components["schemas"]["LatencyStats"];
+            /** Dlq */
+            dlq: number;
+            /** Events Per Sec */
+            events_per_sec: number | null;
+            freshness: components["schemas"]["LatencyStats"];
+            /** Llm */
+            llm: {
+                [key: string]: unknown;
+            };
+            /** Recent Outcomes */
+            recent_outcomes: components["schemas"]["OutcomeLogItem"][];
+            /** Verifier */
+            verifier: {
+                [key: string]: number;
+            };
+        };
+        /** TacticalAnswer */
+        TacticalAnswer: {
+            /** As Of Minute */
+            as_of_minute: number;
+            /** Citations */
+            citations: components["schemas"]["Citation"][];
+            /**
+             * Confidence
+             * @enum {string}
+             */
+            confidence: "low" | "medium" | "high";
+            /**
+             * Degraded
+             * @default false
+             */
+            degraded: boolean;
+            /** Historical Precedent */
+            historical_precedent: string | null;
+            /** Insufficient Evidence */
+            insufficient_evidence: boolean;
+            /** Observation */
+            observation: string;
+            /** Recommended Adjustment */
+            recommended_adjustment: string | null;
+            recommended_substitution?: components["schemas"]["SubstitutionSuggestion"] | null;
+            /** State Version */
+            state_version: number;
+        };
+        /** TeamMatchRow */
+        TeamMatchRow: {
+            /** Def Height M Proxy */
+            def_height_m_proxy: number | null;
+            /** Formation */
+            formation: number | null;
+            /** Goals Against */
+            goals_against: number;
+            /** Goals For */
+            goals_for: number;
+            /** Is Home */
+            is_home: boolean;
+            /**
+             * Match Date
+             * Format: date
+             */
+            match_date: string;
+            /** Match Id */
+            match_id: number;
+            /** Opponent Id */
+            opponent_id: number;
+            /** Opponent Name */
+            opponent_name: string;
+            /** Ppda */
+            ppda: number | null;
+            /** Pressures Per 90 */
+            pressures_per_90: number;
+            /** Red Cards */
+            red_cards: number;
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "W" | "D" | "L";
+            /** Row Id */
+            row_id: string;
+            /** Subs Used */
+            subs_used: number;
+            /** Team Id */
+            team_id: number;
+            /** Team Name */
+            team_name: string;
+            /** Xt Conc Total */
+            xt_conc_total: number;
+            /** Xt Gen Total */
+            xt_gen_total: number;
+        };
+        /** TeamRefOut */
+        TeamRefOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+        };
+        /** TeamSeasonToDate */
+        TeamSeasonToDate: {
+            /**
+             * As Of Date
+             * Format: date
+             */
+            as_of_date: string;
+            /** Def Height M Proxy */
+            def_height_m_proxy: number | null;
+            /** Draws */
+            draws: number;
+            /** Goals Against */
+            goals_against: number;
+            /** Goals For */
+            goals_for: number;
+            /** Latest Match Date */
+            latest_match_date: string | null;
+            /** Losses */
+            losses: number;
+            /** Match Ids */
+            match_ids: number[];
+            /** N Matches */
+            n_matches: number;
+            /** Ppda */
+            ppda: number | null;
+            /** Pressures Per 90 */
+            pressures_per_90: number | null;
+            /** Row Ids */
+            row_ids: string[];
+            /** Team Id */
+            team_id: number;
+            /** Wins */
+            wins: number;
+            /** Xt Conc Per Match */
+            xt_conc_per_match: number | null;
+            /** Xt Conc Per Match By Channel */
+            xt_conc_per_match_by_channel: {
+                [key: string]: number;
+            };
+            /** Xt Gen Per Match */
+            xt_gen_per_match: number | null;
+        };
+        /** TeamView */
+        TeamView: {
+            /** Goals */
+            goals?: number | null;
+            /** Name */
+            name: string;
+            /** Sent Off */
+            sent_off?: number | null;
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "home" | "away";
+            /** Subs Remaining */
+            subs_remaining?: number | null;
+            /** Team Id */
+            team_id: number;
+            /** Windows */
+            windows: {
+                [key: string]: components["schemas"]["WindowView"];
+            };
+        };
+        /** TraceOut */
+        TraceOut: {
+            /** Langfuse Url */
+            langfuse_url: string | null;
+            /** Spans */
+            spans: components["schemas"]["SpanOut"][];
+            /** Trace Id */
+            trace_id: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -145,6 +1285,63 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /** WindowView */
+        WindowView: {
+            /** Def Height M Proxy */
+            def_height_m_proxy: number | null;
+            /** Def Height N */
+            def_height_n: number | null;
+            /** Ppda */
+            ppda: number | null;
+            /** Ppda Def Actions */
+            ppda_def_actions: number | null;
+            /** Ppda Passes */
+            ppda_passes: number | null;
+            /** Pressures Per Min */
+            pressures_per_min: number | null;
+            /** Prog By Channel */
+            prog_by_channel: {
+                [key: string]: number | null;
+            };
+            /** Window End */
+            window_end: number;
+            /** Window Id */
+            window_id: string;
+            /** Window Start */
+            window_start: number;
+            /** Xt Conc By Channel */
+            xt_conc_by_channel: {
+                [key: string]: number | null;
+            };
+            /** Xt Conc Total */
+            xt_conc_total: number | null;
+            /** Xt Gen By Channel */
+            xt_gen_by_channel: {
+                [key: string]: number | null;
+            };
+            /** Xt Gen Total */
+            xt_gen_total: number | null;
+        };
+        /** XTGridOut */
+        XTGridOut: {
+            /** Content Hash */
+            content_hash: string;
+            /** Grid */
+            grid: number[];
+            /** Model Version */
+            model_version: string;
+            /** N Training Matches */
+            n_training_matches: number;
+            /** N X */
+            n_x: number;
+            /** N Y */
+            n_y: number;
+            /** Training Match Weeks */
+            training_match_weeks: [
+                number,
+                number
+            ];
+        };
     };
     responses: never;
     parameters: never;
@@ -154,6 +1351,178 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    cold_player_api_cold_player__player_id__get: {
+        parameters: {
+            query: {
+                match_id: number;
+                /** @description as-of date (required); clamped to the replayed match's date */
+                as_of: string;
+            };
+            header?: never;
+            path: {
+                player_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ColdPlayer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cold_search_api_cold_search_get: {
+        parameters: {
+            query: {
+                q: string;
+                match_id: number;
+                /** @description as-of date (required); clamped to the replayed match's date */
+                as_of: string;
+                team_id?: number | null;
+                k?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ColdSearch"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cold_team_api_cold_team__team_id__get: {
+        parameters: {
+            query: {
+                match_id: number;
+                /** @description as-of date (required); clamped to the replayed match's date */
+                as_of: string;
+            };
+            header?: never;
+            path: {
+                team_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ColdTeam"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    chaos_api_dev_chaos_llm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChaosRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChaosState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    evidence_api_evidence__citation_id__get: {
+        parameters: {
+            query: {
+                match_id: number;
+            };
+            header?: never;
+            path: {
+                citation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvidenceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     health_api_health_get: {
         parameters: {
             query?: never;
@@ -172,6 +1541,26 @@ export interface operations {
                     "application/json": {
                         [key: string]: string;
                     };
+                };
+            };
+        };
+    };
+    list_matches_api_matches_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchListItem"][];
                 };
             };
         };
@@ -197,9 +1586,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["SSEAnswer"];
                 };
             };
             /** @description Validation Error */
@@ -234,9 +1621,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["ControlResult"];
                 };
             };
             /** @description Validation Error */
@@ -281,6 +1666,105 @@ export interface operations {
             };
         };
     };
+    fingerprint_api_matches__match_id__fingerprint_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                match_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Fingerprint"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    fingerprint_recompute_api_matches__match_id__fingerprint_recompute_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                match_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FingerprintRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Fingerprint"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    history_api_matches__match_id__history_get: {
+        parameters: {
+            query?: {
+                until?: number | null;
+            };
+            header?: never;
+            path: {
+                match_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["History"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_snapshot_api_matches__match_id__snapshot_get: {
         parameters: {
             query?: never;
@@ -298,9 +1782,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["Snapshot"];
                 };
             };
             /** @description Validation Error */
@@ -314,7 +1796,131 @@ export interface operations {
             };
         };
     };
-    metrics_api_metrics_get: {
+    squad_api_matches__match_id__squad_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                match_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Squad"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    summaries_api_matches__match_id__summaries_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                match_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SummaryOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    system_metrics_api_system_metrics_get: {
+        parameters: {
+            query: {
+                match_id: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemMetrics"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_trace_api_traces__trace_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TraceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    xt_grid_api_xt_grid_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -329,9 +1935,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["XTGridOut"];
                 };
             };
         };

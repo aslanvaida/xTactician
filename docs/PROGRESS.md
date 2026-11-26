@@ -468,3 +468,48 @@ linger.
 - `make web`, `make web-types` (`scripts/export_openapi.py` then `openapi-typescript`
   into `src/lib/api/schema.d.ts`) and `make test-web` (type drift check, svelte-check,
   tsc, ESLint, Vitest).
+
+## M9 / F1: Backend additions (done)
+
+**Added**
+- `api/models.py`: typed response and SSE models. SSE payloads go into OpenAPI
+  `components` through a custom `openapi()`. The export has 19 paths and 53 schemas.
+- `api/runtime.py`: `MatchRuntime` folds the consumer's own `StreamProcessor` over
+  the events up to the clock. It powers history, squad, recent events, display minute,
+  evidence and fingerprints.
+- `api/live.py`: the typed `Snapshot` (display minute, replay status, recent events,
+  last-event freshness) and `FreshnessMonitor` (pub/sub, in memory).
+- The rewritten `api/app.py` holds B1–B13 (see FRONTEND_API part D).
+- `generation/chaos.py`: `ChaosLLMClient` (`XT_DEV_CHAOS=1`).
+
+**Backend changes made to support these**
+- `ReplayController.status`, `.speed` and `keep_alive`: after full time, the interactive
+  demo stays up so the UI can seek back.
+- `ColdStore.channel_baseline` now also returns the segment values. It is the same
+  query the detector uses. Four new as-of single-row lookups for citation resolution
+  (all with required `as_of`, so the signature guard still passes).
+- The consumer publishes per-batch freshness samples. The worker and `/ask` record
+  `trace_id`. The tracing batch delay is 0.5 s.
+
+**Tests**: 181 unit and 26 integration, all pass.
+- Unit:
+  - the match list has no score or result keys anywhere, and training matches are
+    disabled with ADR-008
+  - xT grid
+  - trace JSONL reading (prompt inputs stripped)
+  - chaos: 404 when off, armed when on, fails exactly the next call
+  - OpenAPI includes the SSE components
+- Integration (20-minute replay):
+  - history is clamped to the clock, and its w05 rows equal the hot store's (at least
+    100 values compared)
+  - snapshot, squad and summaries never exceed the clock
+  - cold endpoints require `as_of` and clamp it to the match date, with every row
+    earlier
+  - the scouting baselines equal the detector's
+  - evidence resolves hot and cold rows, a future window is unavailable, and the
+    replayed match's own cold row is unavailable
+  - live and recomputed fingerprints match
+  - the SSE `reset` event is forwarded
+  - system metrics carry freshness, and chaos 429 gives a degraded answer in under 3 s
+- `test_stream`: **real 20x and max-speed runs through Redpanda give identical
+  fingerprints.**

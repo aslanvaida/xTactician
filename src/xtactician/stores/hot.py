@@ -270,6 +270,11 @@ def alert_channel(match_id: int) -> str:
     return f"xtgen:{match_id}:alerts"
 
 
+def freshness_channel(match_id: int) -> str:
+    """Per-batch freshness samples (wall-clock latencies) for the UI. Pub/sub only."""
+    return f"xtgen:{match_id}:freshness"
+
+
 def publish_reset(client: redis.Redis, match_id: int, epoch: int) -> None:
     """Tell alert subscribers that the match's hot state was rebuilt from kick-off, so
     explanations from the previous epoch or run are stale."""

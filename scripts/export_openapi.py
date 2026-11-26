@@ -17,7 +17,9 @@ def main() -> None:
     out.parent.mkdir(parents=True, exist_ok=True)
     schema = create_app().openapi()
     out.write_text(json.dumps(schema, indent=1, sort_keys=True) + "\n")
-    print(f"wrote {out} ({len(schema.get('paths', {}))} paths, {len(schema.get('components', {}).get('schemas', {}))} schemas)")
+    n_paths = len(schema.get("paths", {}))
+    n_schemas = len(schema.get("components", {}).get("schemas", {}))
+    print(f"wrote {out} ({n_paths} paths, {n_schemas} schemas)")
 
 
 if __name__ == "__main__":

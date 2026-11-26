@@ -1,10 +1,13 @@
-.PHONY: help install up down ps data explore list-matches fit-xt replay consume cold-store lint format typecheck test test-integration check
+.PHONY: help install up down ps data explore list-matches fit-xt replay consume cold-store demo demo-check up-observability lint format typecheck test test-integration check
 
 help:
-	@echo "install | up | down | data | explore | fit-xt | cold-store | replay | consume | list-matches | lint | format | typecheck | test | test-integration | check"
+	@echo "install | up | down | data | explore | fit-xt | cold-store | demo | demo-check | up-observability | replay | consume | list-matches | lint | format | typecheck | test | test-integration | check"
 
 install:
 	uv sync
+
+up-observability:
+	docker compose --profile observability up -d --wait
 
 up:
 	docker compose up -d --wait
@@ -31,6 +34,14 @@ cold-store:
 
 MATCH_ID ?= 3754251
 SPEED ?= 20
+
+LLM ?= $(if $(ANTHROPIC_API_KEY),anthropic,fake)
+
+demo:
+	uv run python -m xtactician.demo --match-id $(MATCH_ID) --speed $(SPEED) --llm $(LLM)
+
+demo-check:
+	uv run python -m xtactician.demo --match-id $(MATCH_ID) --speed $(SPEED) --llm $(LLM) --exit-when-done
 
 replay:
 	uv run python -m xtactician.replay --match-id $(MATCH_ID) --speed $(SPEED)

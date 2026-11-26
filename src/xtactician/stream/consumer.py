@@ -20,8 +20,14 @@ from pathlib import Path
 from confluent_kafka import Consumer, Message, Producer, TopicPartition
 
 from xtactician.detectors.base import Alert
+from xtactician.observability.tracing import (
+    context_from_carrier,
+    context_from_headers,
+    current_carrier,
+    tracer,
+)
 from xtactician.replay.messages import DecodeError, EventMessage, Headers, decode
-from xtactician.stores.hot import HotStore
+from xtactician.stores.hot import HotStore, publish_alert, publish_reset
 from xtactician.stream.processor import StreamOutput, StreamProcessor
 
 
@@ -118,6 +124,7 @@ class MatchConsumer:
         last_msg = t0
         pending: list[StreamOutput] = []
         events: list[tuple[EventMessage, int]] = []
+        fired: list[tuple[Alert, dict[str, str], int]] = []
         clock: tuple[float, int] | None = None
 
         def flush() -> None:
@@ -140,8 +147,17 @@ class MatchConsumer:
                     }
                     log.write(json.dumps(rec) + "\n")
             stats.events += len(events)
+            for alert, carrier, fired_ns in fired:
+                with tracer().start_as_current_span(
+                    "alert.persist", context=context_from_carrier(carrier)
+                ) as sp:
+                    sp.set_attributes(
+                        {"xt.alert_id": alert.id, "xt.write_ms": (write_ts - fired_ns) / 1e6}
+                    )
+                    publish_alert(self.store.r, alert, current_carrier(), fired_ns)
             pending.clear()
             events.clear()
+            fired.clear()
 
         try:
             while not self._stop:
@@ -162,7 +178,16 @@ class MatchConsumer:
                     except DecodeError as exc:
                         self._send_dlq(m, str(exc), stats)
                         continue
-                    res = self.proc.handle(dec)
+                    with tracer().start_as_current_span(
+                        "stream.process", context=context_from_headers(header_list(m.headers()))
+                    ) as span:
+                        res = self.proc.handle(dec)
+                        new_alerts = [o for o in res.outputs if isinstance(o, Alert)]
+                        span.set_attributes(
+                            {"xt.outputs": len(res.outputs), "xt.alerts": len(new_alerts)}
+                        )
+                        for a in new_alerts:
+                            fired.append((a, current_carrier(), time.time_ns()))
                     if res.dlq_reason is not None:
                         self._send_dlq(m, res.dlq_reason, stats)
                     elif res.dropped:
@@ -170,6 +195,7 @@ class MatchConsumer:
                     elif res.reset:
                         flush()
                         self.store.reset(self.match_id)
+                        publish_reset(self.store.r, self.match_id, self.proc.epoch)
                         clock = None
                         stats.resets += 1
                         stats.ended = False

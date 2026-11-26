@@ -117,7 +117,6 @@ class HotStore:
         k = HotKeys(match_id)
         pipe = self.r.pipeline(transaction=False)
         n = 0
-        alerts: list[Alert] = []
         newest = self._newest_end.get(match_id, float("-inf"))
         for o in outputs:
             if o.match_id != match_id:
@@ -129,7 +128,6 @@ class HotStore:
                 newest = max(newest, o.window_end)
                 n += 1
             elif isinstance(o, Alert):
-                alerts.append(o)
                 pipe.hset(k.alerts, o.id, o.model_dump_json())
                 pipe.zadd(k.alert_idx, {o.id: o.match_second})
             elif isinstance(o, WindowSummary):
@@ -144,8 +142,6 @@ class HotStore:
         if clock is not None:
             pipe.set(k.clock, json.dumps({"match_second": clock[0], "index": clock[1]}))
         pipe.execute()
-        for o in alerts:  # after the write, so subscribers can read the alert's context
-            self.r.publish(alert_channel(match_id), o.model_dump_json())
         if newest > self._newest_end.get(match_id, float("-inf")):
             self._newest_end[match_id] = newest
             self._evict(k, newest - self.retention)
@@ -272,3 +268,22 @@ class HotReader:
 def alert_channel(match_id: int) -> str:
     """Pub/sub channel the consumer publishes new alerts on (generation runs elsewhere)."""
     return f"xtgen:{match_id}:alerts"
+
+
+def publish_reset(client: redis.Redis, match_id: int, epoch: int) -> None:
+    """Tell alert subscribers that the match's hot state was rebuilt from kick-off, so
+    explanations from the previous epoch or run are stale."""
+    client.publish(alert_channel(match_id), json.dumps({"reset": epoch}))
+
+
+def publish_alert(
+    client: redis.Redis, alert: Alert, trace_carrier: dict[str, str], fired_ns: int
+) -> None:
+    """Announce a persisted alert. The envelope carries trace context and the wall-clock
+    time it fired (for delivery latency). These are kept out of the hot state itself."""
+    envelope = {
+        "alert": json.loads(alert.model_dump_json()),
+        "trace": trace_carrier,
+        "fired_ns": fired_ns,
+    }
+    client.publish(alert_channel(alert.match_id), json.dumps(envelope))

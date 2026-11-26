@@ -107,6 +107,12 @@ class Settings(BaseSettings):
     answer_budget_s: float = 3.0
     embedder: Literal["bge", "hash"] = "bge"
 
+    # observability: spans always go to a JSONL file; also to Langfuse (OTLP) when keys are set
+    trace_dir: Path = Path("logs/traces")
+    langfuse_host: str = "http://localhost:3000"
+    langfuse_public_key: str = ""
+    langfuse_secret_key: str = ""
+
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:

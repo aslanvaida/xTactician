@@ -92,6 +92,15 @@ committing once per milestone. Stop after M8.
   and a 3 s total budget. Change the prompt only by adding a new versioned file under
   `generation/prompts/`.
 
+## Observability rules
+
+- Every hop opens a span through `observability.tracing.tracer()`, which is a no-op
+  until `setup_tracing`. Trace context travels as W3C `traceparent` in Kafka headers and
+  in Redis pub/sub envelopes, never inside `xt:{match}:*`.
+- LLM spans carry Langfuse generation attributes (`langfuse.observation.*`, ADR-016).
+  Traces always go to `logs/traces/*.jsonl`, and to Langfuse over OTLP when
+  `XT_LANGFUSE_*` keys are set.
+
 ## Commands
 
 Prerequisites: `uv`, a Docker engine (Colima here) and the Compose v2 plugin
@@ -109,6 +118,9 @@ make explore            # re-run data exploration (evidence for DATA_NOTES)
 make list-matches ARGS="--split dev"
 uv run python scripts/tune_flank.py --split dev --z 4.5 --min-value 0.10   # alert rates
 make cold-store                          # migrate Postgres + load season with bge embeddings (~1 min)
+make demo MATCH_ID=3754251 SPEED=20     # everything in one process; dashboard http://127.0.0.1:8000/?match=ID
+make demo-check MATCH_ID=3754251 SPEED=20  # headless: waits for full time, writes docs/results/demo-*.json
+make up-observability                   # + Langfuse v4 at http://localhost:3000 (pk-lf-local-dev / sk-lf-local-dev)
 make replay MATCH_ID=3754251 SPEED=20   # records the run's start offsets, then publishes (SPEED=max ok)
 make consume MATCH_ID=3754251           # waits for the run, reads from its start offset
 ```

@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from typing import Any, Protocol
 
 from xtactician.data.clock import assign_match_seconds
+from xtactician.observability.tracing import inject_headers, tracer
 from xtactician.replay.messages import ControlKind, Headers, encode_control, encode_event
 
 MAX_SPEED = float("inf")
@@ -131,10 +132,21 @@ class ReplayController:
 
     def _send_event(self, i: int) -> None:
         ev = self._events[i]
-        key, value, headers = encode_event(
-            self._match_id, self._epoch, ev.match_second, ev.raw, self._now_ns()
-        )
-        self._pub.publish(self._topic, key, value, headers)
+        with tracer().start_as_current_span("replay.publish") as span:
+            span.set_attributes(
+                {
+                    "xt.match_id": self._match_id,
+                    "xt.event_index": int(ev.raw.get("index", -1)),
+                    "xt.match_second": ev.match_second,
+                    "xt.epoch": self._epoch,
+                    "langfuse.session.id": f"match-{self._match_id}",
+                }
+            )
+            key, value, headers = encode_event(
+                self._match_id, self._epoch, ev.match_second, ev.raw, self._now_ns()
+            )
+            inject_headers(headers)  # W3C traceparent rides in the Kafka headers
+            self._pub.publish(self._topic, key, value, headers)
         self.published += 1
 
     def _send_control(self, control: ControlKind) -> None:

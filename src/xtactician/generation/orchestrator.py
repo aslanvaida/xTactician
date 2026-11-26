@@ -17,6 +17,7 @@ Every outcome is logged and returned in a ``GenerationRecord`` (for Langfuse in 
 
 from __future__ import annotations
 
+import json
 import logging
 import time
 from collections.abc import Callable
@@ -30,6 +31,7 @@ from xtactician.generation.llm import LLMClient, LLMResult, LLMUnavailable
 from xtactician.generation.prompts import Prompt, load_prompt
 from xtactician.generation.schema import Citation, LLMDraft, TacticalAnswer
 from xtactician.generation.verifier import WORD, Verification, verify_draft, verify_text
+from xtactician.observability.tracing import tracer
 from xtactician.retrieval.facts import Context, estimate_tokens
 
 log = logging.getLogger("xtactician.generation")
@@ -146,6 +148,32 @@ class Generator:
         match: MatchContext,
         state: GameStateSnapshot | None,
     ) -> Outcome:
+        with tracer().start_as_current_span("generate.answer") as sp:
+            out = self._run(kind, request, ctx, match, state)
+            r = out.record
+            sp.set_attributes(
+                {
+                    "xt.kind": kind,
+                    "xt.outcome": r.outcome,
+                    "xt.fallback_reason": r.fallback_reason or "",
+                    "xt.context_tokens": r.context_tokens,
+                    "xt.tool_calls": json.dumps(r.tool_calls),
+                    "xt.fact_refs": json.dumps(r.fact_refs),
+                    "xt.prompt_id": r.prompt_id,
+                    "xt.degraded": out.answer.degraded,
+                    "langfuse.session.id": f"match-{match.match_id}",
+                }
+            )
+            return out
+
+    def _run(
+        self,
+        kind: Kind,
+        request: str,
+        ctx: Context,
+        match: MatchContext,
+        state: GameStateSnapshot | None,
+    ) -> Outcome:
         t0 = self.clock()
         fixed = estimate_tokens(self.prompt.text) + estimate_tokens(f"\n\nRequest: {request}")
         used = ctx.trim_to(CONTEXT_BUDGET_TOKENS, fixed)
@@ -173,21 +201,35 @@ class Generator:
                 return finish(self.template(ctx), "fallback", "no time left for repair")
             att = Attempt(attempt_kind)  # type: ignore[arg-type]
             rec.attempts.append(att)
-            try:
-                res: LLMResult = self.llm.generate(
-                    self.prompt.text, user, timeout_s=max(0.1, min(self.llm_timeout_s, remaining))
+            with tracer().start_as_current_span("llm.generate") as sp:
+                sp.set_attributes(self._generation_attrs(attempt_kind, user))
+                try:
+                    res: LLMResult = self.llm.generate(
+                        self.prompt.text,
+                        user,
+                        timeout_s=max(0.1, min(self.llm_timeout_s, remaining)),
+                    )
+                except LLMUnavailable as exc:
+                    att.error = exc.reason
+                    sp.set_attribute("langfuse.observation.level", "WARNING")
+                    sp.set_attribute("langfuse.observation.status_message", f"llm {exc.reason}")
+                    return finish(self.template(ctx), "fallback", f"llm {exc.reason}")
+                att.model, att.latency_ms = res.model, res.latency_ms
+                att.input_tokens, att.output_tokens = res.input_tokens, res.output_tokens
+                v = self._check(res.draft, ctx, match, state)
+                att.verified, att.problems = v.ok, v.problems()
+                sp.set_attributes(
+                    {
+                        "langfuse.observation.model.name": res.model,
+                        "langfuse.observation.output": res.raw_text,
+                        "langfuse.observation.usage_details": json.dumps(
+                            {"input": res.input_tokens, "output": res.output_tokens}
+                        ),
+                        "langfuse.observation.metadata.verified": v.ok,
+                        "langfuse.observation.metadata.problems": json.dumps(att.problems),
+                        "langfuse.observation.metadata.latency_ms": res.latency_ms,
+                    }
                 )
-            except LLMUnavailable as exc:
-                att.error = exc.reason
-                return finish(self.template(ctx), "fallback", f"llm {exc.reason}")
-            att.model, att.input_tokens, att.output_tokens, att.latency_ms = (
-                res.model,
-                res.input_tokens,
-                res.output_tokens,
-                res.latency_ms,
-            )
-            v = self._check(res.draft, ctx, match, state)
-            att.verified, att.problems = v.ok, v.problems()
             if v.ok:
                 return finish(
                     self.compose(res.draft, ctx),
@@ -199,6 +241,18 @@ class Generator:
                 + ". Rewrite it using only the facts above, copying numbers and names exactly."
             )
         return finish(self.template(ctx), "fallback", "verification failed after repair")
+
+    def _generation_attrs(self, attempt: str, user: str) -> dict[str, str | int | float | bool]:
+        name, _, ver = self.prompt.version.rpartition("-v")
+        return {
+            "langfuse.observation.type": "generation",
+            "langfuse.observation.model.name": self.llm.model,
+            "langfuse.observation.input": user,
+            "langfuse.observation.prompt.name": name or self.prompt.version,
+            "langfuse.observation.prompt.version": int(ver) if ver.isdigit() else 1,
+            "langfuse.observation.metadata.prompt_id": self.prompt.id,
+            "langfuse.observation.metadata.attempt": attempt,
+        }
 
     def compose(self, d: LLMDraft, ctx: Context) -> TacticalAnswer:
         return TacticalAnswer(

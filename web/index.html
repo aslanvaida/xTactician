@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>xTactician live</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="bar">
+    <div>
+      <h1 id="title">xTactician</h1>
+      <div class="sub" id="subtitle">Waiting for a replay…</div>
+    </div>
+    <div class="scoreboard">
+      <span class="clock" id="clock">0'</span>
+      <span class="score" id="score">– : –</span>
+      <span class="sv" id="sv">state v0</span>
+    </div>
+    <div class="controls">
+      <button id="pause" type="button">Pause</button>
+      <button id="resume" type="button">Resume</button>
+      <select id="speed" aria-label="Replay speed">
+        <option value="1">1x</option><option value="5">5x</option>
+        <option value="20" selected>20x</option><option value="0">max</option>
+      </select>
+      <input id="seek" type="number" min="0" max="100" placeholder="seek min" aria-label="Seek to match minute">
+    </div>
+  </header>
+
+  <main>
+    <section class="teams" id="teams"></section>
+
+    <section class="panel">
+      <h2>Ask</h2>
+      <form id="ask">
+        <input id="question" placeholder="e.g. Where are Liverpool most exposed, and is a change worth considering?" autocomplete="off">
+        <button type="submit">Ask</button>
+      </form>
+      <div id="answers"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Alerts <span class="count" id="alert-count">0</span></h2>
+      <div id="alerts"><p class="muted">No alerts yet. The flank detector needs 10 match-minutes of data.</p></div>
+    </section>
+  </main>
+
+  <footer class="muted">Decision support on historical StatsBomb data. Recommendations are associations from past matches, not causal claims. Data © StatsBomb.</footer>
+  <script src="app.js"></script>
+</body>
+</html>

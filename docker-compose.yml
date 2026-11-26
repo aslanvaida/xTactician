@@ -1,5 +1,4 @@
-# Core services for xTactician. Observability (Langfuse) is added as a separate
-# compose profile in Milestone 8.
+# Core services for xTactician, plus an `observability` profile (Langfuse v4) below.
 services:
   redpanda:
     image: redpandadata/redpanda:v26.2.5
@@ -47,5 +46,127 @@ services:
       timeout: 3s
       retries: 20
 
+  # ---------------------------------------------------------------------------------------
+  # Observability profile: self-hosted Langfuse v4 (`make up-observability`).
+  # Adapted from github.com/langfuse/langfuse docker-compose.yml (checked 2026-11-25, ADR-016).
+  # Its own Postgres, ClickHouse, Redis and MinIO stay on the internal network, so they don't
+  # clash with the core services' ports. The UI is at http://localhost:3000. The project and
+  # API keys are created headlessly with the local-only dev values below. Change every
+  # LANGFUSE_* secret before exposing this anywhere. Upstream recommends 4 cores / 16 GiB.
+  langfuse-web:
+    profiles: ["observability"]
+    image: docker.io/langfuse/langfuse:4.79.0
+    depends_on: &langfuse-deps
+      langfuse-postgres: {condition: service_healthy}
+      langfuse-clickhouse: {condition: service_healthy}
+      langfuse-redis: {condition: service_healthy}
+      langfuse-minio: {condition: service_healthy}
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment: &langfuse-env
+      NEXTAUTH_URL: http://localhost:3000
+      NEXTAUTH_SECRET: ${LANGFUSE_NEXTAUTH_SECRET:-local-dev-nextauth-secret}
+      DATABASE_URL: postgresql://postgres:${LANGFUSE_PG_PASSWORD:-local-dev-pg}@langfuse-postgres:5432/postgres
+      SALT: ${LANGFUSE_SALT:-local-dev-salt}
+      ENCRYPTION_KEY: ${LANGFUSE_ENCRYPTION_KEY:-0000000000000000000000000000000000000000000000000000000000000000}
+      TELEMETRY_ENABLED: "false"
+      CLICKHOUSE_MIGRATION_URL: clickhouse://langfuse-clickhouse:9000
+      CLICKHOUSE_URL: http://langfuse-clickhouse:8123
+      CLICKHOUSE_USER: clickhouse
+      CLICKHOUSE_PASSWORD: ${LANGFUSE_CH_PASSWORD:-local-dev-ch}
+      CLICKHOUSE_CLUSTER_ENABLED: "false"
+      LANGFUSE_S3_EVENT_UPLOAD_BUCKET: langfuse
+      LANGFUSE_S3_EVENT_UPLOAD_REGION: auto
+      LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: minio
+      LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: ${LANGFUSE_MINIO_PASSWORD:-local-dev-minio}
+      LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: http://langfuse-minio:9000
+      LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE: "true"
+      LANGFUSE_S3_EVENT_UPLOAD_PREFIX: events/
+      LANGFUSE_S3_MEDIA_UPLOAD_BUCKET: langfuse
+      LANGFUSE_S3_MEDIA_UPLOAD_REGION: auto
+      LANGFUSE_S3_MEDIA_UPLOAD_ACCESS_KEY_ID: minio
+      LANGFUSE_S3_MEDIA_UPLOAD_SECRET_ACCESS_KEY: ${LANGFUSE_MINIO_PASSWORD:-local-dev-minio}
+      LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT: http://langfuse-minio:9000
+      LANGFUSE_S3_MEDIA_UPLOAD_FORCE_PATH_STYLE: "true"
+      LANGFUSE_S3_MEDIA_UPLOAD_PREFIX: media/
+      REDIS_HOST: langfuse-redis
+      REDIS_PORT: "6379"
+      REDIS_AUTH: ${LANGFUSE_REDIS_PASSWORD:-local-dev-redis}
+      LANGFUSE_INIT_ORG_ID: xtactician
+      LANGFUSE_INIT_ORG_NAME: xTactician
+      LANGFUSE_INIT_PROJECT_ID: xtactician-dev
+      LANGFUSE_INIT_PROJECT_NAME: xtactician-dev
+      LANGFUSE_INIT_PROJECT_PUBLIC_KEY: ${XT_LANGFUSE_PUBLIC_KEY:-pk-lf-local-dev}
+      LANGFUSE_INIT_PROJECT_SECRET_KEY: ${XT_LANGFUSE_SECRET_KEY:-sk-lf-local-dev}
+      LANGFUSE_INIT_USER_EMAIL: dev@xtactician.local
+      LANGFUSE_INIT_USER_NAME: dev
+      LANGFUSE_INIT_USER_PASSWORD: ${LANGFUSE_INIT_USER_PASSWORD:-local-dev-password}
+
+  langfuse-worker:
+    profiles: ["observability"]
+    image: docker.io/langfuse/langfuse-worker:4.79.0
+    depends_on: *langfuse-deps
+    environment: *langfuse-env
+
+  langfuse-postgres:
+    profiles: ["observability"]
+    image: docker.io/postgres:17.6
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${LANGFUSE_PG_PASSWORD:-local-dev-pg}
+      POSTGRES_DB: postgres
+    volumes:
+      - langfuse_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  langfuse-clickhouse:
+    profiles: ["observability"]
+    image: docker.io/clickhouse/clickhouse-server:26.3.62.3
+    user: "101:101"
+    environment:
+      CLICKHOUSE_DB: default
+      CLICKHOUSE_USER: clickhouse
+      CLICKHOUSE_PASSWORD: ${LANGFUSE_CH_PASSWORD:-local-dev-ch}
+    volumes:
+      - langfuse_ch:/var/lib/clickhouse
+    healthcheck:
+      test: wget --no-verbose --tries=1 --spider http://localhost:8123/ping || exit 1
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  langfuse-redis:
+    profiles: ["observability"]
+    image: docker.io/redis:7.4
+    command: --requirepass ${LANGFUSE_REDIS_PASSWORD:-local-dev-redis} --maxmemory-policy noeviction
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${LANGFUSE_REDIS_PASSWORD:-local-dev-redis}", "ping"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  langfuse-minio:
+    profiles: ["observability"]
+    image: cgr.dev/chainguard/minio:latest
+    entrypoint: sh
+    command: -c 'mkdir -p /data/langfuse && minio server --address ":9000" --console-address ":9001" /data'
+    environment:
+      MINIO_ROOT_USER: minio
+      MINIO_ROOT_PASSWORD: ${LANGFUSE_MINIO_PASSWORD:-local-dev-minio}
+    volumes:
+      - langfuse_minio:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 2s
+      timeout: 5s
+      retries: 20
+
 volumes:
   pgdata:
+  langfuse_pg:
+  langfuse_ch:
+  langfuse_minio:

@@ -345,3 +345,89 @@ linger.
 - No real Claude call has been exercised yet. M8 runs one in the demo if credentials are
   available.
 - Verifier limitations are listed in ADR-015.
+
+## M8: API, dashboard, observability, demo (done)
+
+**Done**
+- `api/app.py`:
+  - `POST /ask` (now traced and published to the event stream)
+  - `GET /snapshot`
+  - `GET /events`, SSE: `alert`, `answer` and a 1 s `tick`; delivery closes the trace and
+    records latency
+  - `POST /control` (pause, resume, speed, seek)
+  - `GET /api/metrics`
+  - the static dashboard at `/`
+- `api/live.py` builds the snapshot.
+- `web/`: dashboard with no build step. It shows the match clock, score and state
+  version, live metrics for both teams (15- and 5-minute windows, xT conceded by channel
+  as bars), the alert feed with evidence and verified explanation, an ask box, and
+  replay controls. Text is set via `textContent` only. Light and dark themes are
+  supported, and it was checked at 375 px with no horizontal scroll.
+- `observability/tracing.py`: JSONL exporter, OTLP exporter to Langfuse when keys are
+  set, and W3C propagation helpers. Spans on every hop: `replay.publish`,
+  `stream.process`, `alert.persist`, `alert.explain`, `retrieval.plan`,
+  `generate.answer`, `llm.generate` (a Langfuse generation with prompt name and version,
+  usage, input/output and verifier metadata), `alert.publish` and `sse.deliver`.
+- Alert publishing moved from the hot store into the consumer, so the envelope carries
+  the firing event's trace context and fire time. Neither is stored in hot state.
+- `docker-compose.yml` `observability` profile: Langfuse **v4** 4.79.0 (web and worker)
+  with its own Postgres 17.6, ClickHouse 26.3.62.3, Redis 7.4 and MinIO, plus a
+  headless-initialised dev project and keys. `make up-observability` brought it up
+  healthy on the 8 GiB VM, using about 2.6 GiB for the whole stack.
+- `demo.py` with `make demo` / `make demo-check`: one process (replay, consumer, worker,
+  API). It warms up the embedder, optionally attaches an SSE check client and writes
+  `docs/results/demo-{match}-{speed}.json`.
+- **Demo run (20x, dev match 3754251, Langfuse export on):**
+  - 5 alerts, all explained (5 verified) and delivered over SSE
+  - freshness P50 / P95 of 62 / 110 ms; 11.3 events/s paced
+  - detector to delivery P50 / P95 of 76 / 93 ms
+- **Full trace confirmed in Langfuse:** one alert's trace holds all 10 observations from
+  `replay.publish` to `sse.deliver`, with `llm.generate` typed GENERATION, prompt
+  `tactical` v1 and usage 1,357/69.
+- The README now has the architecture section and the first results table.
+- Tests: 174 unit tests and 17 integration tests, all pass, including
+  `test_demo_trace.py`. That test runs the demo at max speed in a subprocess and checks
+  that every alert trace is one tree rooted at `replay.publish` containing the whole
+  chain down to `sse.deliver`. New unit tests cover Kafka-header and Redis-envelope
+  propagation, one trace per produced event with injected headers, the Langfuse
+  generation attributes and the JSONL exporter.
+
+**Bugs found and fixed while building M8**
+- The producer instrumentation silently failed to apply (a text-replacement mismatch).
+  A unit test caught it and the code was fixed.
+- Delivery P95 was 7.8 s on the first run, because the bge model loaded lazily inside
+  the first alert's explanation. The embedder is now warmed up at start, and P95 is
+  93 ms.
+- Stale explanations. On start, the alert worker's `catch_up()` explained alerts left in
+  the hot store by a previous run, and explanations from a superseded epoch survived a
+  replay reset or seek. The integration suite caught this when run after a demo.
+  - The consumer now publishes a `reset` message on the alert channel at every reset.
+    The worker clears that match's explanations when it receives one.
+  - The test fixture resets hot state before starting the worker, and waits for the
+    exact current alert ids.
+
+**Deviations**
+- Langfuse **v4**, not v3: the current release, whose self-host requirements I checked
+  (ADR-016). v4 dropped the legacy `GET /api/public/traces` read API, so ingestion was
+  checked via `GET /api/public/v2/observations`.
+- No real Claude call was made. The machine has no Anthropic credentials, so the demo
+  ran `FakeLLMClient`. With `ANTHROPIC_API_KEY` set, `make demo` uses
+  `claude-haiku-5-5`. TTFT per model is therefore not measured yet.
+- Answers are not streamed token by token. Each is one structured-output response, so
+  TTFT equals the full LLM latency. Streaming partial structured output is left for
+  Phase 2.
+
+**Open issues (for Phase 2)**
+- The Langfuse `sessionId` is empty: `langfuse.session.id` is set on some spans only.
+  The fix is to set it on every span (Baggage plus `BaggageSpanProcessor`).
+- The delivery metric counts each SSE client separately (10 deliveries for 5 alerts
+  with two clients).
+- Two integration-suite runs took 14 and 62 minutes of wall time although pytest
+  reported about 90 s. I couldn't reproduce it: repeated runs directly, piped and
+  through `uv run` all exited within 2 s of the summary, and a native stack sample found
+  no stuck process. Both long runs coincided with long idle stretches, including an
+  overnight date change, which fits the machine sleeping. I'll watch for it in CI.
+- Real-LLM measurements: TTFT, verifier pass rate and repair rate with
+  `claude-haiku-5-5`.
+- Verifier limitations (ADR-015). Alert precision with weak labels. Pass-network
+  centrality (ADR-010). Robust detector statistics (ADR-014).

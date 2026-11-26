@@ -35,6 +35,7 @@ def settings(real_data_dir: Path) -> Settings:
 def replayed(settings: Settings) -> Iterator[dict[str, Any]]:
     """Full max-speed replay with an alert worker listening from the start."""
     r = redis_client(settings.redis_url)
+    HotStore(r).reset(MATCH)  # no stale alerts from earlier runs for catch_up to pick up
     r.delete(answers_key(MATCH))
     svc = build_match_services(settings, MATCH, llm=FakeLLMClient(), embedder=None, client=r)
     worker = AlertWorker(svc)
@@ -45,7 +46,8 @@ def replayed(settings: Settings) -> Iterator[dict[str, Any]]:
     run = replay(settings, MATCH, MAX_SPEED)
     alerts = [Alert.model_validate_json(v) for v in run.snapshot[HotKeys(MATCH).alerts].values()]
     deadline = time.time() + 60
-    while r.hlen(answers_key(MATCH)) < len(alerts) and time.time() < deadline:
+    want = {a.id.encode() for a in alerts}
+    while not want <= set(r.hkeys(answers_key(MATCH))) and time.time() < deadline:
         time.sleep(0.2)
     worker.stop()
     t.join(5)

@@ -1,0 +1,26 @@
+{
+ "match_id": 3754251,
+ "match": "West Ham United 2-0 Liverpool",
+ "speed": "20",
+ "llm_model": "fake-llm",
+ "embedder": "BAAI/bge-small-en-v1.5",
+ "events": 3345,
+ "wall_seconds": 295.2,
+ "events_per_sec": 11.33,
+ "freshness_p50_ms": 61.7,
+ "freshness_p95_ms": 109.8,
+ "alerts": 5,
+ "alerts_explained": 5,
+ "answer_outcomes": {
+  "verified": 5
+ },
+ "verifier_first_pass_rate": 1.0,
+ "delivery_p50_ms": 76.4,
+ "delivery_p95_ms": 93.4,
+ "alerts_delivered_sse": 10,
+ "llm_latency_p50_ms": 1.0,
+ "llm_latency_p95_ms": 1.0,
+ "dlq": 0,
+ "trace_file": "logs/traces/xtactician-demo.jsonl",
+ "langfuse": true
+}

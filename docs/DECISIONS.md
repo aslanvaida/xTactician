@@ -294,10 +294,54 @@ rather than stubbed.
   stores the answer under `xtgen:{match}:alert_answers` and publishes it to
   `xtgen:{match}:events` for SSE in M8. LLM output lives outside `xt:{match}:*`, so
   hot-state snapshots stay deterministic. `catch_up()` covers alerts written while no
-  worker was listening.
+  worker was listening. On every replay reset or seek, the consumer publishes `reset`
+  on the same channel, and the worker drops that match's explanations, so an answer
+  never outlives the epoch it describes (fixed in M8).
 - **Known limitations.**
   - Small integers can match the context by coincidence. A "3" is accepted if any 3
     appears.
   - A made-up, unknown name at the very start of a sentence is not flagged. Known real
     players are.
   - Both are recorded for the Phase 2 golden scenarios and the parametric-leakage test.
+
+## ADR-016: Observability: OpenTelemetry end to end, Langfuse v4 via OTLP (M8)
+
+- **Verified on 2026-11-25** (langfuse.com/self-hosting and the upstream
+  `docker-compose.yml`):
+  - **Langfuse is now v4**, not the v3 named in the brief. Self-hosting needs
+    `langfuse/langfuse` (web) and `langfuse/langfuse-worker`, plus Postgres, ClickHouse,
+    Redis/Valkey and S3-compatible storage (MinIO in compose).
+  - Docker Compose is the supported path for local testing. Production uses Kubernetes.
+  - Upstream recommends **4 cores / 16 GiB**. This dev VM (Colima) has 4 CPUs / 8 GiB,
+    so the profile is optional.
+  - OTLP ingestion is at `/api/public/otel/v1/traces` (HTTP/protobuf or JSON, no gRPC),
+    with Basic auth `base64(public:secret)` and `x-langfuse-ingestion-version: 4`.
+  - Generations are recognised by `langfuse.observation.type = generation`, together
+    with `langfuse.observation.model.name`, `.input`, `.output`, `.usage_details`,
+    `.prompt.name`/`.version` and `.metadata.*`. Trace and session attributes are
+    `langfuse.trace.name` and `langfuse.session.id`.
+- **Decision.** A single OpenTelemetry pipeline. Spans always go to
+  `logs/traces/{service}.jsonl` (offline inspection, tests) and, when
+  `XT_LANGFUSE_PUBLIC_KEY`/`SECRET_KEY` are set, to Langfuse over OTLP: either the local
+  `observability` compose profile (Langfuse 4.79.0, headless-initialised dev project and
+  keys) or Langfuse Cloud. The Langfuse SDK is not used, so there is no second
+  instrumentation path.
+- **Propagation.** W3C `traceparent` rides in the Kafka headers from producer to
+  consumer, then in Redis pub/sub envelopes from consumer to alert worker to SSE. Each
+  event is its own trace. An alert's trace therefore runs:
+  - **ingestion:** `replay.publish` → `stream.process`
+  - **persist and announce:** `alert.persist`
+  - **explanation:** `alert.explain` → `retrieval.plan` → `generate.answer` →
+    `llm.generate` (the Langfuse generation) → `alert.publish`
+  - **delivery:** `sse.deliver`, which records detector-to-delivery latency
+  Trace context and the firing wall-clock time are carried only in the pub/sub
+  envelopes, never in `xt:{match}:*`, so hot-state snapshots stay byte-identical.
+- **Pinning.** Langfuse web and worker are pinned to 4.79.0, ClickHouse to 26.3.62.3,
+  Postgres to 17.6 and Redis to 7.4. MinIO comes from `cgr.dev/chainguard/minio`, whose
+  free tier publishes only `latest`, as upstream uses. This is an exception to exact
+  pinning.
+- **Demo.** `make demo` runs replay, consumer, alert worker and API/dashboard in one
+  process, so the dashboard can pause, resume, seek and change speed. `make demo-check`
+  adds an internal SSE client, waits for the match to finish and writes
+  `docs/results/demo-{match}-{speed}.json`. The LLM is `anthropic` when
+  `ANTHROPIC_API_KEY` is set, and `FakeLLMClient` otherwise.

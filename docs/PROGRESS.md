@@ -543,3 +543,28 @@ linger.
   clock back and play resumes. No console errors.
 - **Tests**: 18 Vitest tests (formatters, reducers, cooldown, reset, seek truncation,
   leakage guard). svelte-check, tsc and ESLint are clean.
+
+## M9 / F3: Pitch, overlays, event marks, pressing and channel timelines (done)
+
+- `charts/pitch.ts`: lanes (identical to `data/pitch.py`), perspective rotation, channel
+  mirroring, the height-proxy conversion and the overlay quantizer (unit-tested).
+- `Pitch.svelte`, hand-drawn SVG in the perspective team's frame (attacking right):
+  - **Lanes**: five labelled lanes at y = 18, 30, 50 and 62.
+  - **Threat overlay**: xT conceded (default), xT generated or progressive actions, over
+    a 5 or 15-minute window. A six-step single-hue ramp with a legend in xT units.
+  - **Height proxy**: a dashed line for "Defensive action height (proxy)" with its
+    metres and n.
+  - **Event marks**: the last 40 events (at or before the clock), coloured by team
+    identity and fading over 60 match-seconds.
+  - **Alert bands**: active alerts outline their lane with z and the remaining
+    cooldown. An opponent's overload is mapped into our frame and drawn dashed.
+  - An ARIA label summarises the current values.
+- `PressingChart.svelte`: PPDA and pressures/min for both teams over match time (from
+  `/history` plus live ticks), with rules for goals, cards and subs. Hover shows the
+  passes and defensive actions behind each PPDA value.
+- `ChannelTimeline.svelte`: five small multiples in our frame (xT generated as a line,
+  conceded shaded, on a shared scale) with ▲ alert markers. Team colours are used for
+  identity only.
+- **Verified** at 1440 × 900 in the browser during a live 20x replay. I fixed oversized
+  and clipped lane labels, the pitch height and a small-multiple wrap.
+- **Tests**: 23 Vitest tests.

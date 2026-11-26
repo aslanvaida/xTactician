@@ -3,7 +3,7 @@
 A point-in-time streaming RAG assistant replaying StatsBomb EPL 2015/16 matches. The full
 brief is in the first session. Data facts are in `docs/DATA_NOTES.md`, decisions in
 `docs/DECISIONS.md` and status in `docs/PROGRESS.md`. Phase 1 (M0–M8) is done. M9 is
-the showcase frontend (milestones F0–F8, `docs/FRONTEND_PLAN.md`), committing once per
+the showcase frontend (milestones F0–F8, `docs/FRONTEND_PLAN.md`; all done), committing once per
 milestone.
 
 ## Non-negotiable invariants (each must be enforced by tests)

@@ -51,6 +51,7 @@ export const api = {
   trace: (traceId: string) => req<T.TraceOut>(`/api/traces/${traceId}`),
   xtGrid: () => req<T.XTGridOut>("/api/xt/grid"),
   metrics: (id: number) => req<T.SystemMetrics>(`/api/system/metrics?${q({ match_id: id })}`),
+  recap: (id: number) => req<T.Recap>(`${m(id)}/recap`),
   fingerprint: (id: number) => req<T.Fingerprint>(`${m(id)}/fingerprint`),
   recompute: (id: number, at: number) => post<T.Fingerprint>(`${m(id)}/fingerprint/recompute`, { at }),
   chaos: (mode: T.ChaosMode) => post<{ mode: T.ChaosMode }>("/api/dev/chaos/llm", { mode }),

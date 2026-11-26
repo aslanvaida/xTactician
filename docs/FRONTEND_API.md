@@ -149,3 +149,9 @@ comes from the controller (`ReplayController.status`).
   clock, so rows already evicted from Redis still resolve, and rows after the clock
   return `available: false`. Cold ids (`tms:`, `sub:`, `card:`, `narr:`, `std:`,
   `subs:`) resolve with `as_of` set to the replayed match's date.
+
+## E. F8 addition
+
+| Method | Path | Response |
+| --- | --- | --- |
+| GET | `/api/matches/{id}/recap` | `Recap`: `{match_id, available, note, weak_label_note, until, match_end, items: [RecapItem], summary?}`. `available` is false until the replay clock reaches the last event. Only events ≤ the clock are used. `RecapItem = {alert, window_end, follow: [RecapEvent], shot_in_channel, goal_conceded, sub_by_team, shift_by_team, base_rate_shot_in_channel}`. `RecapEvent = {match_second, display_minute, kind: shot\|goal\|substitution\|tactical_shift, team_id, team_name, player?, channel? (alerted team's frame), in_alert_channel, detail}` |

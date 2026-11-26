@@ -57,7 +57,7 @@ Set `ANTHROPIC_API_KEY` and `make demo-check` uses it.
 ## The frontend (M9)
 
 The UI is a Vite + Svelte 5 + strict TypeScript app (ADR-017). The built bundle in
-`web/dist` is committed, so `make demo` needs no Node. It has four views:
+`web/dist` is committed, so `make demo` needs no Node. It has five views:
 
 - **Lobby**: matches by split, with no scores. Training matches are disabled (ADR-008).
 - **Live**:
@@ -70,6 +70,10 @@ The UI is a Vite + Svelte 5 + strict TypeScript app (ADR-017). The built bundle 
 - **Scouting**: as-of season context, locked to the match date.
 - **Under the hood**: freshness, the trace waterfall, verifier outcomes, a determinism
   check, the chaos panel and the xT model card.
+- **Full-time recap** (opens at the final whistle): each alert next to what followed
+  within 10 match-minutes (shots and goals conceded, substitutions, tactical shifts),
+  with the base rate alongside. These are weak labels, not ground truth, and the page
+  says so.
 
 Every number comes from an API response. Every citation opens the stored row it came
 from. The fake LLM, fallbacks and proxies are labelled as such.
@@ -79,6 +83,7 @@ from. The fake LLM, fallbacks and proxies are labelled as such.
 | ![Lobby](docs/screenshots/lobby-dark.png) | ![Evidence drawer](docs/screenshots/evidence-dark.png) |
 | ![Scouting, as of the match date](docs/screenshots/scouting-dark.png) | ![Under the hood](docs/screenshots/hood-dark.png) |
 | ![Live, light theme](docs/screenshots/live-light.png) | ![Under the hood, light theme](docs/screenshots/hood-light.png) |
+| ![Full-time recap](docs/screenshots/recap-dark.png) | ![Full-time recap, light theme](docs/screenshots/recap-light.png) |
 
 ### How to demo it in 3 minutes
 
@@ -105,6 +110,9 @@ from. The fake LLM, fallbacks and proxies are labelled as such.
    - The alert's **trace** runs `replay.publish` → … → `sse.deliver`.
    - With `XT_DEV_CHAOS=1`, **Inject 429** shows a template fallback arriving in about
      60 ms, well under the 3 s budget.
+8. **2:50** Set the speed to max and open **Full-time recap** at the whistle. Each alert
+   is shown with what followed it, against the match's base rate, under a "weak labels,
+   not ground truth" banner.
 
 ### E2E isolation
 

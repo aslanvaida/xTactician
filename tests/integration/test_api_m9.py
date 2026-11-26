@@ -219,3 +219,24 @@ def test_system_metrics_and_chaos_fallback(setup: dict[str, Any]) -> None:
     assert ans["answer"]["degraded"] and ans["record"]["fallback_reason"] == "llm rate_limited"
     after = c.get(f"/api/system/metrics?match_id={MATCH}").json()
     assert after["verifier"]["fallback"] >= 1
+
+
+def test_recap_is_unavailable_before_full_time(setup: dict[str, Any]) -> None:
+    r = setup["client"].get(f"/api/matches/{MATCH}/recap").json()
+    assert r["available"] is False and r["items"] == [] and r["until"] < r["match_end"]
+
+
+def test_recap_at_full_time(setup: dict[str, Any]) -> None:
+    """Runs last: replays the whole match (replacing the 20-minute state)."""
+    s = setup["s"]
+    replay(s, MATCH, MAX_SPEED)
+    r = setup["client"].get(f"/api/matches/{MATCH}/recap").json()
+    assert r["available"] is True and "Weak labels" in r["weak_label_note"]
+    assert len(r["items"]) == r["summary"]["n_alerts"] >= 1
+    for it in r["items"]:
+        a = it["alert"]["match_second"]
+        assert all(
+            a < f["match_second"] <= a + 600 and f["match_second"] <= r["match_end"]
+            for f in it["follow"]
+        )
+        assert it["base_rate_shot_in_channel"] is None or 0 <= it["base_rate_shot_in_channel"] <= 1

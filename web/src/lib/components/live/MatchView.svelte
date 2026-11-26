@@ -7,6 +7,7 @@
   import EvidenceDrawer from "../answer/EvidenceDrawer.svelte";
   import ScoutingView from "../scouting/ScoutingView.svelte";
   import UnderTheHood from "../hood/UnderTheHood.svelte";
+  import RecapView from "../recap/RecapView.svelte";
 
   let { matchId }: { matchId: number } = $props();
   // MatchView is keyed on matchId in App.svelte, so the first value is the only one.
@@ -21,6 +22,7 @@
     { id: "live", label: "Live" },
     { id: "scouting", label: "Scouting" },
     { id: "hood", label: "Under the hood" },
+    { id: "recap", label: "Full-time recap" },
   ];
   const go = (tab: Tab, team = perspective) => router.go({ view: "match", matchId, team, tab });
 </script>
@@ -46,6 +48,8 @@
     <LiveView {store} {perspective} />
   {:else if router.route.tab === "scouting"}
     <ScoutingView {store} {perspective} />
+  {:else if router.route.tab === "recap"}
+    <RecapView {store} />
   {:else}
     <UnderTheHood {store} {perspective} />
   {/if}

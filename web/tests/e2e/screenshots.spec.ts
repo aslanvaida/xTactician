@@ -49,6 +49,18 @@ for (const theme of ["dark", "light"] as const) {
   });
 }
 
+for (const theme of ["dark", "light"] as const) {
+  test(`recap at full time (${theme})`, async ({ page }) => {
+    await api(page, `/api/matches/${MATCH}/control`, { method: "POST", body: { action: "speed", value: 0 } });
+    await api(page, `/api/matches/${MATCH}/control`, { method: "POST", body: { action: "resume" } });
+    await setTheme(page, theme);
+    await page.goto(`/#/match/${MATCH}?team=40&tab=recap`);
+    await expect(page.locator(".recap .summary")).toBeVisible({ timeout: 120_000 });
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: `${OUT}/recap-${theme}.png`, fullPage: true });
+  });
+}
+
 test("mobile live view (single column)", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/#/match/${MATCH}?team=40`);

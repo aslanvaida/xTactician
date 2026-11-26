@@ -37,6 +37,10 @@ export type Fingerprint = S["Fingerprint"];
 export type SessionOut = S["SessionOut"];
 export type ControlResult = S["ControlResult"];
 export type ChaosMode = S["ChaosRequest"]["mode"];
+export type Recap = S["Recap"];
+export type RecapItem = S["RecapItem"];
+export type RecapEvent = S["RecapEvent"];
+export type RecapSummary = S["RecapSummary"];
 
 export const CHANNELS = ["left", "left_half_space", "centre", "right_half_space", "right"] as const;
 export type Channel = (typeof CHANNELS)[number];

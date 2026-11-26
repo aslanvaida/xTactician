@@ -60,6 +60,7 @@ from xtactician.api.models import (
     XTGridOut,
     sse_components,
 )
+from xtactician.api.recap import Recap, build_recap
 from xtactician.api.runtime import MatchRuntime, live_fingerprint
 from xtactician.config import Settings, get_settings
 from xtactician.data.loaders import MatchInfo, load_events, load_matches, resolve_competition
@@ -320,6 +321,15 @@ def create_app(
             )
             for x in out
         ]
+
+    @app.get("/api/matches/{match_id}/recap", response_model=Recap)
+    def recap(match_id: int) -> Recap:
+        """Full-time recap; unavailable until the replay reaches the final whistle (rule 1)."""
+        rt = cx.runtime(match_id)
+        clock = cx.clock(match_id)
+        fold = rt.fold(clock)
+        alerts = [o for o in fold.outputs if isinstance(o, Alert)]
+        return build_recap(rt.ctx, rt.events, alerts, until=clock, match_end=rt.duration)
 
     @app.get("/api/matches/{match_id}/fingerprint", response_model=Fingerprint)
     def fingerprint(match_id: int) -> Fingerprint:

@@ -693,6 +693,46 @@ linger.
     7 Playwright tests.
 
 **Not done / open**
-- F8 (the full-time recap) was not started. It is a stretch goal.
+- F8 (the full-time recap) is done; see the F8 entry below.
 - No real Claude run (no credentials on this machine). Everything shown uses the
   labelled deterministic fake.
+
+## M9 / F8: full-time recap
+
+**Done**
+- `api/recap.py` (pure) and `GET /api/matches/{id}/recap`. The recap is built from the
+  in-process fold and from events up to the clock. Before the final whistle it returns
+  `available: false` with a note (server-side gate, rule 1). For each alert it lists the
+  follow-ups in `(fired, fired + 600 s]`:
+  - opponent shots and goals, with the shot channel mirrored into the alerted team's
+    frame
+  - substitutions and Tactical Shifts by either team
+  - flags for a shot from the same channel, a goal conceded, a sub by the team and a
+    shift by the team
+  - the **base rate**: the share of all 10′ windows in the match (one per minute start)
+    with a conceded shot from that channel
+- The summary shows the hit count next to the mean base rate. A fixed
+  `weak_label_note` ("Weak labels, not ground truth: …") is part of the response and
+  sits in a banner at the top of the tab.
+- UI: a **Full-time recap** tab. It has a per-alert timeline (amber alert marker, a
+  shaded 10′ bracket, shape-coded follow-up markers in the team colours, with
+  tooltips), per-alert flags with the base rate, and an itemised list. Before full time
+  it shows the server's note and the current position.
+- Tests:
+  - 4 unit tests: the gate, follow-up kinds and channel mirroring, the base rate, and
+    no event after `until`.
+  - 2 integration tests: unavailable at 20′; at full time, items equal
+    `summary.n_alerts`, follow-ups stay inside the window and the match, and base rates
+    are in [0, 1].
+  - 2 Vitest tests: the summary line always carries the base rate, and marker shapes.
+  - 1 Playwright test: gated at 20′, then at full time the row count equals
+    `summary.n_alerts`.
+- Screenshots: `docs/screenshots/recap-{dark,light}.png`.
+
+**Observed (match 3754251, West Ham 2–0 Liverpool)**
+- 5 alerts, all on Liverpool's wide channels.
+- None was followed by a shot from the same wide channel within 10′, and that
+  channel's base rate is 0% (no wide-channel shots conceded all match). Shots in those
+  windows came from the centre and the half-spaces.
+- The 80′ alert was followed by a Liverpool substitution and a formation change at 82′.
+- These are weak labels. Precision needs the Phase 2 alert audit across matches.

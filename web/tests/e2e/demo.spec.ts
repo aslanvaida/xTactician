@@ -78,3 +78,20 @@ test("the scouting as-of banner equals the match date", async ({ page }) => {
   await page.goto(`/#/match/${MATCH}?team=40&tab=scouting`);
   await expect(page.locator(".banner")).toContainText("before 2 Jan 2016; nothing on or after this date");
 });
+
+test("the full-time recap is gated until the final whistle, then labels weak labels", async ({ page }) => {
+  await api(page, `/api/matches/${MATCH}/control`, { method: "POST", body: { action: "pause" } });
+  await api(page, `/api/matches/${MATCH}/control`, { method: "POST", body: { action: "seek", value: 1200 } });
+  await page.goto(`/#/match/${MATCH}?team=40&tab=recap`);
+  await expect(page.locator(".recap .gated")).toContainText("final whistle", { timeout: 30_000 });
+  await expect(page.locator(".recap .weak")).toContainText("Weak labels, not ground truth");
+  await expect(page.locator(".recap .items")).toHaveCount(0);
+
+  await api(page, `/api/matches/${MATCH}/control`, { method: "POST", body: { action: "speed", value: 0 } });
+  await api(page, `/api/matches/${MATCH}/control`, { method: "POST", body: { action: "resume" } });
+  await expect(page.locator(".recap .summary")).toBeVisible({ timeout: 120_000 });
+  const recap = await api<{ available: boolean; items: unknown[]; summary: { n_alerts: number } }>(page, `/api/matches/${MATCH}/recap`);
+  expect(recap.available).toBe(true);
+  await expect(page.locator(".recap .items > li")).toHaveCount(recap.summary.n_alerts);
+  await expect(page.locator(".recap .summary")).toContainText("base rate");
+});

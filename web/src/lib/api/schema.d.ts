@@ -225,6 +225,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/matches/{match_id}/recap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recap
+         * @description Full-time recap; unavailable until the replay reaches the final whistle (rule 1).
+         */
+        get: operations["recap_api_matches__match_id__recap_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/matches/{match_id}/session": {
         parameters: {
             query?: never;
@@ -834,6 +854,87 @@ export interface components {
             xt_gen_per_90: number | null;
             /** Yellow Cards */
             yellow_cards: number;
+        };
+        /** Recap */
+        Recap: {
+            /** Available */
+            available: boolean;
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["RecapItem"][];
+            /** Match End */
+            match_end: number;
+            /** Match Id */
+            match_id: number;
+            /** Note */
+            note: string;
+            summary?: components["schemas"]["RecapSummary"] | null;
+            /** Until */
+            until: number;
+            /**
+             * Weak Label Note
+             * @default Weak labels, not ground truth: what happened next is shown for context. A shot after an alert doesn't validate it and no shot doesn't refute it. The Phase 2 alert audit measures precision properly.
+             */
+            weak_label_note: string;
+        };
+        /** RecapEvent */
+        RecapEvent: {
+            /** Channel */
+            channel: string | null;
+            /** Detail */
+            detail: string;
+            /** Display Minute */
+            display_minute: string;
+            /** In Alert Channel */
+            in_alert_channel: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "shot" | "goal" | "substitution" | "tactical_shift";
+            /** Match Second */
+            match_second: number;
+            /** Player */
+            player: string | null;
+            /** Team Id */
+            team_id: number;
+            /** Team Name */
+            team_name: string;
+        };
+        /** RecapItem */
+        RecapItem: {
+            alert: components["schemas"]["Alert"];
+            /** Base Rate Shot In Channel */
+            base_rate_shot_in_channel: number | null;
+            /** Follow */
+            follow: components["schemas"]["RecapEvent"][];
+            /** Goal Conceded */
+            goal_conceded: boolean;
+            /** Shift By Team */
+            shift_by_team: boolean;
+            /** Shot In Channel */
+            shot_in_channel: boolean;
+            /** Sub By Team */
+            sub_by_team: boolean;
+            /** Window End */
+            window_end: number;
+        };
+        /** RecapSummary */
+        RecapSummary: {
+            /** Mean Base Rate Shot In Channel */
+            mean_base_rate_shot_in_channel: number | null;
+            /** N Alerts */
+            n_alerts: number;
+            /** With Goal Conceded */
+            with_goal_conceded: number;
+            /** With Shift By Team */
+            with_shift_by_team: number;
+            /** With Shot In Channel */
+            with_shot_in_channel: number;
+            /** With Sub By Team */
+            with_sub_by_team: number;
         };
         /** RecentEvent */
         RecentEvent: {
@@ -1808,6 +1909,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["History"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    recap_api_matches__match_id__recap_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                match_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Recap"];
                 };
             };
             /** @description Validation Error */

@@ -1,6 +1,6 @@
 /* eslint-disable svelte/prefer-svelte-reactivity -- URLSearchParams here are local parsers, not reactive state */
 // Minimal hash router: #/ (lobby) and #/match/{id}?team={team_id}&tab={live|scouting|hood}.
-export type Tab = "live" | "scouting" | "hood";
+export type Tab = "live" | "scouting" | "hood" | "recap";
 export interface Route {
   view: "lobby" | "match";
   matchId?: number;
@@ -14,7 +14,7 @@ export function parse(hash: string): Route {
   const params = new URLSearchParams(query);
   const m = /^\/match\/(\d+)/.exec(path);
   const tabParam = params.get("tab");
-  const tab: Tab = tabParam === "scouting" || tabParam === "hood" ? tabParam : "live";
+  const tab: Tab = tabParam === "scouting" || tabParam === "hood" || tabParam === "recap" ? tabParam : "live";
   if (!m || !m[1]) return { view: "lobby", tab };
   const team = params.get("team");
   return { view: "match", matchId: Number(m[1]), team: team ? Number(team) : undefined, tab, trace: params.get("trace") ?? undefined };

@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>xTactician</title>
+<meta name="description" content="A point-in-time streaming RAG assistant for live football tactics, replaying StatsBomb Premier League 2015/16 matches.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=JetBrains+Mono:wght@400;500&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0c1310; --surface: #111a16; --surface-2: #16211c;
+    --chalk: #e6e9e1; --chalk-2: #a9b2a8; --chalk-3: #8a948a;
+    --line: rgba(230,233,225,.16); --line-strong: rgba(230,233,225,.42);
+    --amber: #f2a93b; --amber-wash: rgba(242,169,59,.14);
+    --team-a: #6fb1df; --team-b: #cf8fbb; --ok: #7cc79b; --warn: #e3cd6a;
+    --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+    --font-body: "Source Sans 3", system-ui, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      color-scheme: light;
+      --bg: #f3f1ea; --surface: #fbfaf6; --surface-2: #ecebe3;
+      --chalk: #18211c; --chalk-2: #4b564f; --chalk-3: #5f6a63;
+      --line: rgba(24,33,28,.16); --line-strong: rgba(24,33,28,.42);
+      --amber: #94520a; --amber-wash: rgba(168,93,6,.12);
+      --team-a: #1f6fa8; --team-b: #9a3f7c; --ok: #1b6c3b; --warn: #7a6000;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--bg); }
+  body { margin: 0; background: var(--bg); color: var(--chalk); font: 17px/1.55 var(--font-body); }
+  a { color: var(--amber); text-underline-offset: 3px; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 16px; }
+  header.top { border-bottom: 1px solid var(--line); }
+  header.top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 14px; }
+  .brand { font: 600 22px var(--font-display); letter-spacing: .16em; text-transform: uppercase; }
+  .brand small { font: 400 13px var(--font-body); letter-spacing: 0; color: var(--chalk-3); text-transform: none; margin-left: 12px; }
+  .btn { display: inline-block; border: 1px solid var(--line-strong); padding: 7px 14px; color: var(--chalk); text-decoration: none; font-size: 15px; }
+  .btn.primary { border-color: var(--amber); color: var(--amber); }
+  h1, h2, h3 { font-family: var(--font-display); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; line-height: 1.1; }
+  h1 { font-size: clamp(34px, 6vw, 58px); margin: 48px 0 16px; max-width: 18ch; }
+  h2 { font-size: 26px; margin: 64px 0 16px; border-top: 1px solid var(--line); padding-top: 24px; }
+  h3 { font-size: 19px; margin: 0 0 6px; }
+  .lede { font-size: 20px; color: var(--chalk-2); max-width: 62ch; margin: 0 0 20px; }
+  .note { border: 1px solid var(--warn); background: var(--surface); padding: 12px 16px; max-width: 80ch; }
+  .note strong { color: var(--warn); }
+  .ctas { display: flex; gap: 12px; flex-wrap: wrap; margin: 24px 0 32px; }
+  figure { margin: 0; }
+  figure img { display: block; width: 100%; height: auto; border: 1px solid var(--line); background: var(--surface); }
+  figcaption { font-size: 14px; color: var(--chalk-3); margin-top: 8px; }
+  .hero img { border-color: var(--line-strong); }
+  .grid { display: grid; gap: 24px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); }
+  .cards { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+  .card { background: var(--surface); border: 1px solid var(--line); padding: 16px 18px; }
+  .card p { margin: 0; color: var(--chalk-2); font-size: 16px; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font: 600 13px var(--font-display); letter-spacing: .08em; text-transform: uppercase; color: var(--chalk-3); }
+  td.num { font-family: var(--font-mono); font-size: 14px; white-space: nowrap; color: var(--amber); }
+  .table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); }
+  .flow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font: 14px var(--font-mono); }
+  .flow span { background: var(--surface); border: 1px solid var(--line); padding: 6px 10px; }
+  .flow i { color: var(--chalk-3); font-style: normal; }
+  pre { background: var(--surface); border: 1px solid var(--line); padding: 14px 16px; overflow-x: auto; font: 14px/1.6 var(--font-mono); }
+  code { font-family: var(--font-mono); font-size: .9em; }
+  ol.rules { padding-left: 22px; max-width: 80ch; }
+  ol.rules li { margin-bottom: 8px; }
+  .muted { color: var(--chalk-3); }
+  footer { margin-top: 72px; border-top: 1px solid var(--line); padding: 24px 0 40px; font-size: 14px; color: var(--chalk-3); }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="brand">xTactician<small>point-in-time tactical replay · StatsBomb 2015/16</small></div>
+    <a class="btn" href="https://github.com/aslanvaida/xTactician">GitHub</a>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1>A tactics assistant that only knows what was knowable</h1>
+  <p class="lede">xTactician replays real Premier League 2015/16 matches as a live event stream. It keeps a hot index of tactical state that trails the stream by well under a second, raises alerts when a detector spots a shift, and answers analyst questions using only what had happened by the current match minute. Every number and player name in an answer is checked against the retrieved context before anyone sees it.</p>
+  <p class="note"><strong>This page is a static showcase.</strong> The app itself needs a running backend (FastAPI, Redpanda, Redis and Postgres with pgvector), so it runs locally with <code>make up &amp;&amp; make demo</code>. The images below are real screenshots of it, taken by the Playwright suite.</p>
+  <div class="ctas">
+    <a class="btn primary" href="https://github.com/aslanvaida/xTactician#readme">Read the README</a>
+    <a class="btn" href="#run">Run it locally</a>
+  </div>
+
+  <figure class="hero">
+    <picture>
+      <source srcset="screenshots/live-light.png" media="(prefers-color-scheme: light)">
+      <img src="screenshots/live-dark.png" width="1440" height="900" alt="Live view of West Ham United v Liverpool: pitch with a channel threat overlay, defensive-height proxy and fading event marks; alert feed with the detector's baseline strip and a verified, cited explanation">
+    </picture>
+    <figcaption>Live view, West Ham United v Liverpool (2 Jan 2016). The first flank alert has fired and its explanation passed the verifier. Each footnote opens the stored row it came from.</figcaption>
+  </figure>
+
+  <h2>What it does</h2>
+  <div class="cards">
+    <div class="card"><h3>Streams a real match</h3><p>StatsBomb events are published to a per-match Redpanda topic at 1x to max speed. A consumer folds them into windowed features (xT generated and conceded by channel, PPDA, pressing, a defensive-height proxy) in Redis.</p></div>
+    <div class="card"><h3>Raises its own alerts</h3><p>A flank detector compares each window to that team's own pre-match distribution, taken from earlier matches only, and fires on a large z-score with a cooldown on the match clock.</p></div>
+    <div class="card"><h3>Answers with citations</h3><p>Retrieval mixes the hot store (as of the current second) with an as-of cold store in Postgres and pgvector. The model sees only facts and cites their keys.</p></div>
+    <div class="card"><h3>Verifies before it shows</h3><p>Numbers, names, citations, causal wording and substitution legality are checked. A draft that fails gets one repair, then a verified template fallback, labelled as such.</p></div>
+  </div>
+
+  <h2>Pipeline</h2>
+  <div class="flow" aria-label="Pipeline from replay to browser">
+    <span>StatsBomb events</span><i>→</i><span>replay.publish (Redpanda)</span><i>→</i><span>consumer · feature fold</span><i>→</i><span>Redis hot store</span><i>→</i><span>detectors</span><i>→</i><span>retrieval + LLM</span><i>→</i><span>verifier</span><i>→</i><span>SSE → Svelte UI</span>
+  </div>
+  <p class="muted">Every hop is an OpenTelemetry span, with LLM calls exported as Langfuse generations.</p>
+
+  <h2>The views</h2>
+  <div class="grid">
+    <figure>
+      <picture><source srcset="screenshots/lobby-light.png" media="(prefers-color-scheme: light)"><img src="screenshots/lobby-dark.png" width="1440" height="900" loading="lazy" alt="Lobby listing matches by split with no scores; training matches greyed out"></picture>
+      <figcaption><strong>Lobby.</strong> Fixtures by split with no scores. Training matches (weeks 1–19) are disabled because the xT model was fit on them.</figcaption>
+    </figure>
+    <figure>
+      <picture><source srcset="screenshots/evidence-light.png" media="(prefers-color-scheme: light)"><img src="screenshots/evidence-dark.png" width="1440" height="900" loading="lazy" alt="Evidence drawer showing the stored metric row behind a citation"></picture>
+      <figcaption><strong>Evidence.</strong> A citation opens the exact stored row; rows later than the replay position come back unavailable.</figcaption>
+    </figure>
+    <figure>
+      <picture><source srcset="screenshots/scouting-light.png" media="(prefers-color-scheme: light)"><img src="screenshots/scouting-dark.png" width="1440" height="900" loading="lazy" alt="Scouting view with season-to-date context locked to before the match date"></picture>
+      <figcaption><strong>Scouting.</strong> Season-to-date context, locked to matches before the replayed match's date.</figcaption>
+    </figure>
+    <figure>
+      <picture><source srcset="screenshots/hood-light.png" media="(prefers-color-scheme: light)"><img src="screenshots/hood-dark.png" width="1440" height="900" loading="lazy" alt="Under the hood: freshness histogram, trace waterfall, verifier outcomes and determinism fingerprints"></picture>
+      <figcaption><strong>Under the hood.</strong> Freshness, the trace waterfall, verifier outcomes, a determinism check (matching SHA-256 fingerprints) and LLM chaos injection.</figcaption>
+    </figure>
+    <figure>
+      <picture><source srcset="screenshots/recap-light.png" media="(prefers-color-scheme: light)"><img src="screenshots/recap-dark.png" width="1440" height="900" loading="lazy" alt="Full-time recap: each alert on a timeline with the events in the following ten minutes"></picture>
+      <figcaption><strong>Full-time recap.</strong> Opens at the final whistle: what followed each alert within 10′, next to the base rate. Weak labels, not ground truth.</figcaption>
+    </figure>
+    <figure>
+      <img src="screenshots/live-mobile-dark.png" width="390" height="844" loading="lazy" style="max-width:300px" alt="Live view on a phone-width screen, single column">
+      <figcaption><strong>Mobile.</strong> Single-column live view at 390 px.</figcaption>
+    </figure>
+  </div>
+
+  <h2>First numbers</h2>
+  <p class="muted">From <code>make demo-check</code> on dev match 3754251 at 20x, on a laptop with single containers. The LLM was the deterministic fake, so verifier rates describe the pipeline, not a real model.</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Metric</th><th>Value</th><th>Target</th></tr></thead>
+      <tbody>
+        <tr><td>Event to queryable in the hot store, P50 / P95</td><td class="num">62 / 110 ms</td><td>P95 &lt; 2.0 s</td></tr>
+        <tr><td>Detector fires to alert delivered over SSE, P50 / P95</td><td class="num">76 / 93 ms</td><td>P95 &lt; 5 s</td></tr>
+        <tr><td>Events per second, one consumer at max speed</td><td class="num">~4,160</td><td>≥ 500</td></tr>
+        <tr><td>Alerts explained and delivered</td><td class="num">5 of 5</td><td>all</td></tr>
+        <tr><td>Future rows leaked, 150 random as-of points</td><td class="num">0</td><td>0</td></tr>
+        <tr><td>20x vs max-speed hot-store snapshot</td><td class="num">byte-identical</td><td>identical</td></tr>
+        <tr><td>LLM failure to template fallback served</td><td class="num">&lt; 3 s</td><td>&lt; 3 s</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Rules it is built around</h2>
+  <ol class="rules">
+    <li><strong>Event time only.</strong> Windows, eviction and cooldowns run on the match clock, so any replay speed gives the same features and alerts.</li>
+    <li><strong>Point-in-time everywhere.</strong> Every cold query takes an as-of; season-to-date uses only earlier matches; the server clamps every endpoint to the replay position.</li>
+    <li><strong>No unverified claims reach users.</strong> Numbers must match retrieved context; names must be in the squad; substitutions must be legal.</li>
+    <li><strong>No causal language.</strong> History is described as associations with match ids and sample sizes, and thin evidence means abstaining.</li>
+  </ol>
+
+  <h2 id="run">Run it locally</h2>
+  <p>Needs <code>uv</code>, Docker with Compose v2, and about 1.2 GB for the StatsBomb open data.</p>
+  <pre>git clone https://github.com/aslanvaida/xTactician.git
+cd xTactician
+make install
+make data          # download StatsBomb open data into data/raw
+make up            # Redpanda, Redis, Postgres
+make cold-store    # migrate and load the season
+make demo          # lobby at http://127.0.0.1:8000</pre>
+  <p class="muted">Without <code>ANTHROPIC_API_KEY</code> it uses a labelled deterministic fake LLM.</p>
+</main>
+
+<footer>
+  <div class="wrap">
+    Data © <a href="https://github.com/statsbomb/open-data">StatsBomb open data</a>, used under the StatsBomb public data user agreement. Decision support on historical data: recommendations are associations from past matches, not causal claims.
+  </div>
+</footer>
+</body>
+</html>
